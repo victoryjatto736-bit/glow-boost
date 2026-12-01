@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { query, num } from '@/lib/db';
 import { getSettings } from '@/lib/settings';
 import { naira, int } from '@/lib/format';
+import { sellPrice } from '@/lib/pricing';
 import ActionForm from '@/components/ActionForm';
 import SubmitButton from '@/components/SubmitButton';
 import Pagination from '@/components/Pagination';
@@ -32,7 +33,6 @@ export default async function AdminServices({ searchParams }: { searchParams: { 
     query(`SELECT platform, count(*) AS n FROM services GROUP BY platform ORDER BY n DESC`),
     query(`SELECT count(*) AS total, count(*) FILTER (WHERE enabled) AS "on" FROM services`),
   ]);
-  const factor = s.fx_rate * (1 + s.markup_percent / 100);
 
   return (
     <div className="flex flex-col gap-6">
@@ -52,7 +52,7 @@ export default async function AdminServices({ searchParams }: { searchParams: { 
         <section className="card flex flex-col gap-3 p-5">
           <h2 className="font-bold">2 · Reprice</h2>
           <p className="text-sm text-muted">
-            Price = provider rate × ₦{s.fx_rate.toLocaleString()} × {(1 + s.markup_percent / 100).toFixed(2)} ({s.markup_percent}% markup).
+            Price per 1k = provider cost × ₦{s.fx_rate.toLocaleString()}{s.markup_percent ? ` + ${s.markup_percent}%` : ''} + ₦{s.markup_flat.toLocaleString()}.
             Locked prices are skipped. <Link href="/admin/settings" className="font-bold">Change markup</Link>
           </p>
           <ActionForm action={repriceAllAction}>
@@ -141,7 +141,7 @@ export default async function AdminServices({ searchParams }: { searchParams: { 
                           <label className="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" name="enabled" defaultChecked={r.enabled} className="accent-rose" />Live</label>
                           <label className="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" name="price_locked" defaultChecked={r.price_locked} className="accent-rose" />Lock price (keep on sync)</label>
                           <SubmitButton className="btn-primary py-2 text-xs" pendingText="Saving…">Save</SubmitButton>
-                          {r.provider_service_id && <span className="text-xs text-sub">Suggested: {naira(num(r.rate) * factor)}</span>}
+                          {r.provider_service_id && <span className="text-xs text-sub">Suggested: {naira(sellPrice(num(r.rate), s))}</span>}
                         </form>
                       </details>
                     </td>

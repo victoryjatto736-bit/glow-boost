@@ -128,7 +128,8 @@ CREATE TABLE IF NOT EXISTS settings (
 
 INSERT INTO settings (key, value) VALUES
   ('site_name', 'GlowBoost'),
-  ('markup_percent', '40'),
+  ('markup_percent', '0'),
+  ('markup_flat', '1800'),
   ('fx_rate', '1600'),
   ('min_deposit', '500'),
   ('paystack_enabled', 'true'),

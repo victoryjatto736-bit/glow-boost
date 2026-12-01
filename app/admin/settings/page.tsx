@@ -34,11 +34,12 @@ export default async function AdminSettings() {
 
         <section className="card flex flex-col gap-4 p-6">
           <h2 className="text-lg font-bold">Pricing</h2>
+          <label className="label">Flat markup (₦ added per 1,000)<input className="input" name="markup_flat" type="number" step="1" min="0" defaultValue={s.markup_flat} /></label>
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="label">Markup (%)<input className="input" name="markup_percent" type="number" step="0.1" min="0" defaultValue={s.markup_percent} /></label>
+            <label className="label">Extra markup (%) <span className="font-medium text-sub">(optional)</span><input className="input" name="markup_percent" type="number" step="0.1" min="0" defaultValue={s.markup_percent} /></label>
             <label className="label">Exchange rate (₦ per 1 provider currency)<input className="input" name="fx_rate" type="number" step="0.01" min="0" defaultValue={s.fx_rate} /></label>
           </div>
-          <p className="text-sm text-sub">After changing these, go to Services and press “Apply to all prices”.</p>
+          <p className="text-sm text-sub">Price per 1,000 = provider cost × exchange rate (+ extra %) + flat markup. After changing these, go to Services and press “Apply to all prices”.</p>
         </section>
 
         <section className="card flex flex-col gap-4 p-6">

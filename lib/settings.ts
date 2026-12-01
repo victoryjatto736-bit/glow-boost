@@ -4,6 +4,7 @@ import { sql } from './db';
 export type Settings = {
   site_name: string;
   markup_percent: number;
+  markup_flat: number;
   fx_rate: number;
   min_deposit: number;
   paystack_enabled: boolean;
@@ -24,7 +25,8 @@ export async function getSettings(): Promise<Settings> {
   const m = Object.fromEntries(rows.map((r) => [r.key, r.value]));
   return {
     site_name: m.site_name || process.env.NEXT_PUBLIC_SITE_NAME || 'GlowBoost',
-    markup_percent: Number(m.markup_percent ?? 40),
+    markup_percent: Number(m.markup_percent ?? 0),
+    markup_flat: Number(m.markup_flat ?? 0),
     fx_rate: Number(m.fx_rate ?? 1600),
     min_deposit: Number(m.min_deposit ?? 500),
     paystack_enabled: (m.paystack_enabled ?? 'true') === 'true',

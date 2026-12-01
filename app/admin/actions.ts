@@ -7,6 +7,7 @@ import { credit, debit, refundOrder, syncOrders } from '@/lib/wallet';
 import { provider } from '@/lib/provider';
 import { getSettings, setSetting } from '@/lib/settings';
 import { detectPlatform } from '@/lib/format';
+import { sellPrice } from '@/lib/pricing';
 import type { FormState } from '@/components/FormMessage';
 
 async function log(adminId: number, action: string, details: string) {
@@ -30,7 +31,7 @@ export async function syncServicesAction(_: FormState): Promise<FormState> {
     const pid = Number(p.service);
     if (!pid) continue;
     const rate = Number(p.rate) || 0;
-    const price = Math.round(rate * s.fx_rate * (1 + s.markup_percent / 100) * 100) / 100;
+    const price = sellPrice(rate, s);
     const platform = detectPlatform(`${p.category} ${p.name}`);
     const r = await sql`
       INSERT INTO services (provider_service_id, name, category, platform, type, description, rate, price, min_qty, max_qty, refill, cancel, enabled)
@@ -54,9 +55,9 @@ export async function repriceAllAction(_: FormState): Promise<FormState> {
   const admin = await requireAdmin();
   const s = await getSettings();
   const factor = s.fx_rate * (1 + s.markup_percent / 100);
-  const r = await sql`UPDATE services SET price = round(rate * ${factor}, 2), updated_at = now()
+  const r = await sql`UPDATE services SET price = round(rate * ${factor} + ${s.markup_flat}, 2), updated_at = now()
                       WHERE price_locked = false AND provider_service_id IS NOT NULL RETURNING id`;
-  await log(admin.id, 'reprice', `${r.length} services at ${s.markup_percent}% markup, fx ${s.fx_rate}`);
+  await log(admin.id, 'reprice', `${r.length} services: +₦${s.markup_flat}/1k, ${s.markup_percent}%, fx ${s.fx_rate}`);
   revalidatePath('/admin/services');
   return { message: `Updated prices on ${r.length} services.` };
 }
@@ -208,7 +209,7 @@ export async function saveSettingsAction(_: FormState, fd: FormData): Promise<Fo
   const admin = await requireAdmin();
   const text = ['site_name', 'announcement', 'support_contact', 'provider_url'] as const;
   for (const k of text) await setSetting(k, String(fd.get(k) || '').trim());
-  for (const k of ['markup_percent', 'fx_rate', 'min_deposit'] as const) {
+  for (const k of ['markup_percent', 'markup_flat', 'fx_rate', 'min_deposit'] as const) {
     const v = Number(fd.get(k));
     if (!(v >= 0)) return { error: `“${k.replace('_', ' ')}” must be a number.` };
     await setSetting(k, String(v));
