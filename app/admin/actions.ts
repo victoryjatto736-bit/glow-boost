@@ -209,6 +209,10 @@ export async function saveSettingsAction(_: FormState, fd: FormData): Promise<Fo
   const admin = await requireAdmin();
   const text = ['site_name', 'announcement', 'support_contact', 'provider_url'] as const;
   for (const k of text) await setSetting(k, String(fd.get(k) || '').trim());
+  // WhatsApp: store in international format (0913… -> 234913…).
+  let wa = String(fd.get('whatsapp') || '').replace(/\D/g, '');
+  if (wa.startsWith('0')) wa = '234' + wa.slice(1);
+  await setSetting('whatsapp', wa);
   for (const k of ['markup_percent', 'markup_flat', 'fx_rate', 'min_deposit'] as const) {
     const v = Number(fd.get(k));
     if (!(v >= 0)) return { error: `“${k.replace('_', ' ')}” must be a number.` };

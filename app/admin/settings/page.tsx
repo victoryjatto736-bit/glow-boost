@@ -18,7 +18,10 @@ export default async function AdminSettings() {
         <section className="card flex flex-col gap-4 p-6">
           <h2 className="text-lg font-bold">Brand</h2>
           <label className="label">Site name<input className="input" name="site_name" defaultValue={s.site_name} /></label>
-          <label className="label">Support contact (WhatsApp, email…)<input className="input" name="support_contact" defaultValue={s.support_contact} /></label>
+          <label className="label">Support contact (shown in footer)<input className="input" name="support_contact" defaultValue={s.support_contact} /></label>
+          <label className="label">WhatsApp number for the chat button <span className="font-medium text-sub">(leave empty to hide it)</span>
+            <input className="input" name="whatsapp" type="tel" defaultValue={s.whatsapp} placeholder="0913 505 9528" />
+          </label>
           <label className="label">Announcement banner <span className="font-medium text-sub">(leave empty to hide)</span>
             <textarea className="input" name="announcement" rows={2} defaultValue={s.announcement} />
           </label>

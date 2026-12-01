@@ -11,6 +11,7 @@ export type Settings = {
   flutterwave_enabled: boolean;
   announcement: string;
   support_contact: string;
+  whatsapp: string;
   provider_url: string;
   provider_key: string;
 };
@@ -33,6 +34,7 @@ export async function getSettings(): Promise<Settings> {
     flutterwave_enabled: (m.flutterwave_enabled ?? 'true') === 'true',
     announcement: m.announcement || '',
     support_contact: m.support_contact || '',
+    whatsapp: (m.whatsapp ?? '2349135059528').replace(/\D/g, ''),
     provider_url: m.provider_url || process.env.PROVIDER_API_URL || '',
     provider_key: m.provider_key || process.env.PROVIDER_API_KEY || '',
   };

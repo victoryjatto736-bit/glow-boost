@@ -78,7 +78,7 @@ export default async function Home() {
           <Icon name="megaphone" size={16} className="mr-2 inline text-rose-light" />{settings.announcement}
         </div>
       )}
-      <SiteHeader name={name} loggedIn={!!user} isAdmin={user?.role === 'admin'} />
+      <SiteHeader name={name} loggedIn={!!user} isAdmin={user?.role === 'admin'} whatsapp={settings.whatsapp} />
 
       {/* ───────── HERO ───────── */}
       <section id="top" className="relative">
