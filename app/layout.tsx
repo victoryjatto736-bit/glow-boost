@@ -1,0 +1,24 @@
+import type { Metadata, Viewport } from 'next';
+import { Bricolage_Grotesque, Plus_Jakarta_Sans } from 'next/font/google';
+import './globals.css';
+
+const display = Bricolage_Grotesque({ subsets: ['latin'], weight: ['500', '700', '800'], variable: '--font-display' });
+const body = Plus_Jakarta_Sans({ subsets: ['latin'], weight: ['400', '500', '600', '700', '800'], variable: '--font-body' });
+
+const name = process.env.NEXT_PUBLIC_SITE_NAME || 'GlowBoost';
+
+export const metadata: Metadata = {
+  title: { default: `${name} — Grow your socials, the pretty way`, template: `%s · ${name}` },
+  description: 'Boost followers, likes and views on Instagram, TikTok, X, YouTube and more. Fund your wallet and order in seconds.',
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'),
+};
+
+export const viewport: Viewport = { themeColor: '#C2255C' };
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en" className={`${display.variable} ${body.variable}`}>
+      <body>{children}</body>
+    </html>
+  );
+}

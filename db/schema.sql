@@ -1,0 +1,140 @@
+-- GlowBoost database schema (PostgreSQL / Neon)
+-- Safe to run more than once.
+
+CREATE TABLE IF NOT EXISTS users (
+  id            SERIAL PRIMARY KEY,
+  name          TEXT NOT NULL,
+  username      TEXT NOT NULL UNIQUE,
+  email         TEXT NOT NULL UNIQUE,
+  phone         TEXT,
+  password_hash TEXT NOT NULL,
+  role          TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user','admin')),
+  status        TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','suspended')),
+  balance       NUMERIC(14,2) NOT NULL DEFAULT 0 CHECK (balance >= 0),
+  total_spent   NUMERIC(14,2) NOT NULL DEFAULT 0,
+  api_key       TEXT UNIQUE,
+  last_login_at TIMESTAMPTZ,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS services (
+  id                  SERIAL PRIMARY KEY,
+  provider_service_id INTEGER UNIQUE,
+  name                TEXT NOT NULL,
+  category            TEXT NOT NULL DEFAULT 'Other',
+  platform            TEXT NOT NULL DEFAULT 'Other',
+  type                TEXT NOT NULL DEFAULT 'Default',
+  description         TEXT,
+  rate                NUMERIC(14,4) NOT NULL DEFAULT 0,   -- provider cost per 1000 (provider currency)
+  price               NUMERIC(14,2) NOT NULL DEFAULT 0,   -- our selling price per 1000 (NGN)
+  price_locked        BOOLEAN NOT NULL DEFAULT false,     -- true = keep admin's custom price on sync
+  min_qty             INTEGER NOT NULL DEFAULT 10,
+  max_qty             INTEGER NOT NULL DEFAULT 100000,
+  refill              BOOLEAN NOT NULL DEFAULT false,
+  cancel              BOOLEAN NOT NULL DEFAULT false,
+  enabled             BOOLEAN NOT NULL DEFAULT true,
+  sort                INTEGER NOT NULL DEFAULT 0,
+  updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS orders (
+  id                SERIAL PRIMARY KEY,
+  user_id           INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  service_id        INTEGER NOT NULL REFERENCES services(id),
+  service_name      TEXT NOT NULL,
+  provider_order_id TEXT,
+  link              TEXT NOT NULL,
+  quantity          INTEGER NOT NULL,
+  charge            NUMERIC(14,2) NOT NULL,
+  cost              NUMERIC(14,4) NOT NULL DEFAULT 0,
+  status            TEXT NOT NULL DEFAULT 'pending'
+                    CHECK (status IN ('pending','processing','in_progress','completed','partial','canceled','failed')),
+  start_count       INTEGER,
+  remains           INTEGER,
+  refunded          NUMERIC(14,2) NOT NULL DEFAULT 0,
+  refund_done       BOOLEAN NOT NULL DEFAULT false,
+  error             TEXT,
+  source            TEXT NOT NULL DEFAULT 'web',
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at        TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS orders_user_idx ON orders(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS orders_status_idx ON orders(status);
+
+CREATE TABLE IF NOT EXISTS transactions (
+  id            SERIAL PRIMARY KEY,
+  user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  type          TEXT NOT NULL CHECK (type IN ('deposit','order','refund','admin_credit','admin_debit')),
+  amount        NUMERIC(14,2) NOT NULL,              -- positive = credit, negative = debit
+  balance_after NUMERIC(14,2) NOT NULL,
+  description   TEXT,
+  reference     TEXT,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS tx_user_idx ON transactions(user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS payments (
+  id         SERIAL PRIMARY KEY,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  gateway    TEXT NOT NULL CHECK (gateway IN ('paystack','flutterwave')),
+  reference  TEXT NOT NULL UNIQUE,
+  amount     NUMERIC(14,2) NOT NULL,
+  status     TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','success','failed')),
+  gateway_ref TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  paid_at    TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS payments_user_idx ON payments(user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS tickets (
+  id         SERIAL PRIMARY KEY,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  subject    TEXT NOT NULL,
+  order_id   INTEGER,
+  status     TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','answered','closed')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS ticket_messages (
+  id         SERIAL PRIMARY KEY,
+  ticket_id  INTEGER NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  is_admin   BOOLEAN NOT NULL DEFAULT false,
+  body       TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS refills (
+  id                 SERIAL PRIMARY KEY,
+  order_id           INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  provider_refill_id TEXT,
+  status             TEXT NOT NULL DEFAULT 'requested',
+  created_at         TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS admin_logs (
+  id         SERIAL PRIMARY KEY,
+  admin_id   INTEGER NOT NULL REFERENCES users(id),
+  action     TEXT NOT NULL,
+  details    TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS settings (
+  key   TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+
+INSERT INTO settings (key, value) VALUES
+  ('site_name', 'GlowBoost'),
+  ('markup_percent', '40'),
+  ('fx_rate', '1600'),
+  ('min_deposit', '500'),
+  ('paystack_enabled', 'true'),
+  ('flutterwave_enabled', 'true'),
+  ('announcement', ''),
+  ('support_contact', ''),
+  ('provider_url', ''),
+  ('provider_key', '')
+ON CONFLICT (key) DO NOTHING;

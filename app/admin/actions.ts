@@ -1,0 +1,223 @@
+'use server';
+import { redirect } from 'next/navigation';
+import { revalidatePath } from 'next/cache';
+import { sql, num } from '@/lib/db';
+import { requireAdmin } from '@/lib/auth';
+import { credit, debit, refundOrder, syncOrders } from '@/lib/wallet';
+import { provider } from '@/lib/provider';
+import { getSettings, setSetting } from '@/lib/settings';
+import { detectPlatform } from '@/lib/format';
+import type { FormState } from '@/components/FormMessage';
+
+async function log(adminId: number, action: string, details: string) {
+  await sql`INSERT INTO admin_logs (admin_id, action, details) VALUES (${adminId}, ${action}, ${details})`;
+}
+
+/* ---------- Provider & services ---------- */
+
+export async function syncServicesAction(_: FormState): Promise<FormState> {
+  const admin = await requireAdmin();
+  const s = await getSettings();
+  let list;
+  try {
+    list = await provider.services();
+  } catch (e: any) {
+    return { error: `Provider error: ${e?.message || 'could not load services'}` };
+  }
+  if (!Array.isArray(list)) return { error: 'Provider returned an unexpected services list.' };
+  let added = 0, updated = 0;
+  for (const p of list) {
+    const pid = Number(p.service);
+    if (!pid) continue;
+    const rate = Number(p.rate) || 0;
+    const price = Math.round(rate * s.fx_rate * (1 + s.markup_percent / 100) * 100) / 100;
+    const platform = detectPlatform(`${p.category} ${p.name}`);
+    const r = await sql`
+      INSERT INTO services (provider_service_id, name, category, platform, type, description, rate, price, min_qty, max_qty, refill, cancel, enabled)
+      VALUES (${pid}, ${p.name}, ${p.category || 'Other'}, ${platform}, ${p.type || 'Default'}, ${p.description || null},
+              ${rate}, ${price}, ${Number(p.min) || 10}, ${Number(p.max) || 100000}, ${!!p.refill}, ${!!p.cancel}, false)
+      ON CONFLICT (provider_service_id) DO UPDATE SET
+        rate = EXCLUDED.rate,
+        min_qty = EXCLUDED.min_qty, max_qty = EXCLUDED.max_qty,
+        refill = EXCLUDED.refill, cancel = EXCLUDED.cancel,
+        price = CASE WHEN services.price_locked THEN services.price ELSE EXCLUDED.price END,
+        updated_at = now()
+      RETURNING (xmax = 0) AS inserted`;
+    if (r[0]?.inserted) added++; else updated++;
+  }
+  await log(admin.id, 'sync_services', `${added} added, ${updated} updated`);
+  revalidatePath('/admin/services');
+  return { message: `Synced: ${added} new services (hidden until you turn them on), ${updated} updated.` };
+}
+
+export async function repriceAllAction(_: FormState): Promise<FormState> {
+  const admin = await requireAdmin();
+  const s = await getSettings();
+  const factor = s.fx_rate * (1 + s.markup_percent / 100);
+  const r = await sql`UPDATE services SET price = round(rate * ${factor}, 2), updated_at = now()
+                      WHERE price_locked = false AND provider_service_id IS NOT NULL RETURNING id`;
+  await log(admin.id, 'reprice', `${r.length} services at ${s.markup_percent}% markup, fx ${s.fx_rate}`);
+  revalidatePath('/admin/services');
+  return { message: `Updated prices on ${r.length} services.` };
+}
+
+export async function updateServiceAction(fd: FormData) {
+  const admin = await requireAdmin();
+  const id = Number(fd.get('id'));
+  const name = String(fd.get('name') || '').trim();
+  const price = Number(fd.get('price'));
+  const platform = String(fd.get('platform') || 'Other').trim();
+  const category = String(fd.get('category') || 'Other').trim();
+  const enabled = fd.get('enabled') === 'on';
+  const locked = fd.get('price_locked') === 'on';
+  const sort = Number(fd.get('sort')) || 0;
+  const description = String(fd.get('description') || '').trim();
+  if (!id || !name || !(price >= 0)) return;
+  await sql`UPDATE services SET name = ${name}, price = ${price}, platform = ${platform}, category = ${category},
+            enabled = ${enabled}, price_locked = ${locked}, sort = ${sort}, description = ${description || null}, updated_at = now()
+            WHERE id = ${id}`;
+  await log(admin.id, 'update_service', `#${id} price ${price} enabled ${enabled}`);
+  revalidatePath('/admin/services');
+}
+
+export async function toggleServiceAction(fd: FormData) {
+  await requireAdmin();
+  const id = Number(fd.get('id'));
+  await sql`UPDATE services SET enabled = NOT enabled, updated_at = now() WHERE id = ${id}`;
+  revalidatePath('/admin/services');
+}
+
+export async function bulkServicesAction(fd: FormData) {
+  const admin = await requireAdmin();
+  const ids = fd.getAll('ids').map(Number).filter(Boolean);
+  const op = String(fd.get('op'));
+  if (ids.length === 0) return;
+  if (op === 'enable') await sql`UPDATE services SET enabled = true WHERE id = ANY(${ids})`;
+  if (op === 'disable') await sql`UPDATE services SET enabled = false WHERE id = ANY(${ids})`;
+  await log(admin.id, `bulk_${op}`, `${ids.length} services`);
+  revalidatePath('/admin/services');
+}
+
+export async function createManualServiceAction(_: FormState, fd: FormData): Promise<FormState> {
+  const admin = await requireAdmin();
+  const name = String(fd.get('name') || '').trim();
+  const platform = String(fd.get('platform') || 'Other').trim();
+  const category = String(fd.get('category') || platform).trim();
+  const price = Number(fd.get('price'));
+  const min = Number(fd.get('min')) || 10;
+  const max = Number(fd.get('max')) || 100000;
+  if (!name || !(price > 0)) return { error: 'Name and price are required.' };
+  await sql`INSERT INTO services (name, platform, category, price, price_locked, min_qty, max_qty, enabled)
+            VALUES (${name}, ${platform}, ${category}, ${price}, true, ${min}, ${max}, true)`;
+  await log(admin.id, 'create_service', name);
+  revalidatePath('/admin/services');
+  return { message: `Manual service “${name}” added. Orders for it wait for you in Orders.` };
+}
+
+/* ---------- Orders ---------- */
+
+export async function adminOrderAction(fd: FormData) {
+  const admin = await requireAdmin();
+  const id = Number(fd.get('id'));
+  const op = String(fd.get('op'));
+  const o = (await sql`SELECT * FROM orders WHERE id = ${id}`)[0];
+  if (!o) return;
+  if (op === 'complete') {
+    await sql`UPDATE orders SET status = 'completed', remains = 0, updated_at = now() WHERE id = ${id}`;
+  } else if (op === 'processing') {
+    await sql`UPDATE orders SET status = 'in_progress', updated_at = now() WHERE id = ${id}`;
+  } else if (op === 'cancel_refund') {
+    await sql`UPDATE orders SET status = 'canceled', updated_at = now() WHERE id = ${id}`;
+    await refundOrder(id, num(o.charge), `Refund · order #${id} canceled by support`);
+  } else if (op === 'resend' && !o.provider_order_id) {
+    const svc = (await sql`SELECT provider_service_id FROM services WHERE id = ${o.service_id}`)[0];
+    if (svc?.provider_service_id) {
+      try {
+        const r = await provider.add(svc.provider_service_id, o.link, o.quantity);
+        await sql`UPDATE orders SET provider_order_id = ${String(r.order)}, status = 'processing', error = null, updated_at = now() WHERE id = ${id}`;
+      } catch (e: any) {
+        await sql`UPDATE orders SET error = ${String(e?.message || 'Provider error').slice(0, 300)} WHERE id = ${id}`;
+      }
+    }
+  }
+  await log(admin.id, `order_${op}`, `#${id}`);
+  revalidatePath('/admin/orders');
+}
+
+export async function syncAllOrdersAction(_: FormState): Promise<FormState> {
+  await requireAdmin();
+  try {
+    const n = await syncOrders(undefined, 200);
+    revalidatePath('/admin/orders');
+    return { message: `Checked ${n} open orders with the provider.` };
+  } catch (e: any) {
+    return { error: e?.message || 'Could not reach the provider.' };
+  }
+}
+
+/* ---------- Users ---------- */
+
+export async function adjustBalanceAction(_: FormState, fd: FormData): Promise<FormState> {
+  const admin = await requireAdmin();
+  const userId = Number(fd.get('user'));
+  const amount = Math.round(Number(fd.get('amount')) * 100) / 100;
+  const dir = String(fd.get('dir'));
+  const reason = String(fd.get('reason') || '').trim();
+  if (!(amount > 0)) return { error: 'Enter an amount greater than zero.' };
+  if (reason.length < 3) return { error: 'Add a short reason — it shows in the customer’s transactions.' };
+  if (dir === 'add') {
+    await credit(userId, amount, 'admin_credit', reason);
+  } else {
+    const r = await debit(userId, amount, 'admin_debit', reason);
+    if (r === null) return { error: 'The customer doesn’t have that much balance.' };
+  }
+  await log(admin.id, `balance_${dir}`, `user #${userId} ₦${amount} — ${reason}`);
+  revalidatePath(`/admin/users/${userId}`);
+  return { message: `Balance ${dir === 'add' ? 'added' : 'deducted'}: ₦${amount.toLocaleString('en-NG')}.` };
+}
+
+export async function userStatusAction(fd: FormData) {
+  const admin = await requireAdmin();
+  const id = Number(fd.get('id'));
+  const op = String(fd.get('op'));
+  if (id === admin.id) return; // can't lock yourself out
+  if (op === 'suspend') await sql`UPDATE users SET status = 'suspended' WHERE id = ${id}`;
+  if (op === 'activate') await sql`UPDATE users SET status = 'active' WHERE id = ${id}`;
+  if (op === 'make_admin') await sql`UPDATE users SET role = 'admin' WHERE id = ${id}`;
+  if (op === 'remove_admin') await sql`UPDATE users SET role = 'user' WHERE id = ${id}`;
+  await log(admin.id, `user_${op}`, `#${id}`);
+  revalidatePath(`/admin/users/${id}`);
+}
+
+/* ---------- Tickets ---------- */
+
+export async function adminReplyAction(fd: FormData) {
+  const admin = await requireAdmin();
+  const id = Number(fd.get('ticket'));
+  const body = String(fd.get('body') || '').trim();
+  const close = fd.get('close') === 'on';
+  if (body) await sql`INSERT INTO ticket_messages (ticket_id, user_id, is_admin, body) VALUES (${id}, ${admin.id}, true, ${body})`;
+  await sql`UPDATE tickets SET status = ${close ? 'closed' : 'answered'}, updated_at = now() WHERE id = ${id}`;
+  revalidatePath(`/admin/tickets/${id}`);
+  if (close) redirect('/admin/tickets');
+}
+
+/* ---------- Settings ---------- */
+
+export async function saveSettingsAction(_: FormState, fd: FormData): Promise<FormState> {
+  const admin = await requireAdmin();
+  const text = ['site_name', 'announcement', 'support_contact', 'provider_url'] as const;
+  for (const k of text) await setSetting(k, String(fd.get(k) || '').trim());
+  for (const k of ['markup_percent', 'fx_rate', 'min_deposit'] as const) {
+    const v = Number(fd.get(k));
+    if (!(v >= 0)) return { error: `“${k.replace('_', ' ')}” must be a number.` };
+    await setSetting(k, String(v));
+  }
+  await setSetting('paystack_enabled', fd.get('paystack_enabled') === 'on' ? 'true' : 'false');
+  await setSetting('flutterwave_enabled', fd.get('flutterwave_enabled') === 'on' ? 'true' : 'false');
+  const key = String(fd.get('provider_key') || '').trim();
+  if (key) await setSetting('provider_key', key); // blank = keep the saved key
+  await log(admin.id, 'settings', 'updated site settings');
+  revalidatePath('/', 'layout');
+  return { message: 'Settings saved.' };
+}

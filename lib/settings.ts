@@ -1,0 +1,42 @@
+import 'server-only';
+import { sql } from './db';
+
+export type Settings = {
+  site_name: string;
+  markup_percent: number;
+  fx_rate: number;
+  min_deposit: number;
+  paystack_enabled: boolean;
+  flutterwave_enabled: boolean;
+  announcement: string;
+  support_contact: string;
+  provider_url: string;
+  provider_key: string;
+};
+
+export async function getSettings(): Promise<Settings> {
+  let rows: { key: string; value: string }[] = [];
+  try {
+    rows = await sql`SELECT key, value FROM settings`;
+  } catch {
+    rows = [];
+  }
+  const m = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+  return {
+    site_name: m.site_name || process.env.NEXT_PUBLIC_SITE_NAME || 'GlowBoost',
+    markup_percent: Number(m.markup_percent ?? 40),
+    fx_rate: Number(m.fx_rate ?? 1600),
+    min_deposit: Number(m.min_deposit ?? 500),
+    paystack_enabled: (m.paystack_enabled ?? 'true') === 'true',
+    flutterwave_enabled: (m.flutterwave_enabled ?? 'true') === 'true',
+    announcement: m.announcement || '',
+    support_contact: m.support_contact || '',
+    provider_url: m.provider_url || process.env.PROVIDER_API_URL || '',
+    provider_key: m.provider_key || process.env.PROVIDER_API_KEY || '',
+  };
+}
+
+export async function setSetting(key: string, value: string) {
+  await sql`INSERT INTO settings (key, value) VALUES (${key}, ${value})
+            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`;
+}
