@@ -71,7 +71,7 @@ export default function SiteHeader({ name, loggedIn, isAdmin, whatsapp }: {
           className={`absolute inset-0 bg-ink/40 backdrop-blur-sm transition-opacity duration-300 ${open ? 'opacity-100' : 'opacity-0'}`} />
         <div className={`absolute inset-y-0 right-0 flex w-full max-w-sm flex-col overflow-y-auto bg-blush shadow-2xl transition-transform duration-300 ease-out ${
           open ? 'translate-x-0' : 'translate-x-full'}`}>
-          <div className="flex items-center justify-between px-5 py-4">
+          <div className="flex flex-none items-center justify-between px-5 py-4">
             <Logo name={name} />
             <button aria-label="Close menu" tabIndex={open ? 0 : -1} onClick={() => setOpen(false)}
               className="flex h-11 w-11 items-center justify-center rounded-2xl border border-line bg-white">
@@ -79,17 +79,15 @@ export default function SiteHeader({ name, loggedIn, isAdmin, whatsapp }: {
             </button>
           </div>
 
-          <div className="relative mx-5 mt-2 overflow-hidden rounded-3xl bg-ink p-5 text-white">
-            <div aria-hidden className="absolute -right-10 -top-10 h-32 w-32 rounded-full bg-rose/50 blur-2xl" />
-            <p className="relative font-display text-2xl font-extrabold leading-tight">Ready to glow?</p>
-            <p className="relative mt-1 text-sm text-mist">Fund your wallet and place your first order in minutes.</p>
-            <Link href={loggedIn ? `${dash === '/admin' ? '/admin' : '/dashboard/new-order'}` : '/signup'} tabIndex={open ? 0 : -1}
-              onClick={() => setOpen(false)} className="btn-primary relative mt-4 w-full">
-              {loggedIn ? 'Place an order' : 'Start boosting — free'} <Icon name="arrow" size={18} />
-            </Link>
-          </div>
+          <Link href={loggedIn ? (isAdmin ? '/admin' : '/dashboard/new-order') : '/signup'} tabIndex={open ? 0 : -1}
+            onClick={() => setOpen(false)}
+            className="mx-5 mt-1 flex flex-none items-center gap-3 rounded-2xl bg-gradient-to-r from-rose to-[#E8558A] px-4 py-3 text-white shadow-glow">
+            <span className="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-white/20"><Icon name="sparkle" size={18} /></span>
+            <span className="flex-1 font-bold">{loggedIn ? 'Place an order' : 'Start boosting — it’s free'}</span>
+            <Icon name="arrow" size={18} />
+          </Link>
 
-          <nav aria-label="Mobile" className="mt-4 flex flex-col gap-1 px-3">
+          <nav aria-label="Mobile" className="mt-3 flex flex-none flex-col gap-1 px-3">
             {LINKS.map(([h, l, ic, sub], i) => (
               <a key={h} href={h} tabIndex={open ? 0 : -1} onClick={() => setOpen(false)}
                 style={{ transitionDelay: open ? `${80 + i * 40}ms` : '0ms' }}
@@ -107,7 +105,7 @@ export default function SiteHeader({ name, loggedIn, isAdmin, whatsapp }: {
             ))}
           </nav>
 
-          <div className="mt-auto flex flex-col gap-3 p-5">
+          <div className="mt-auto flex flex-none flex-col gap-3 p-5">
             {whatsapp && (
               <a href={`https://wa.me/${whatsapp}`} target="_blank" rel="noopener noreferrer" tabIndex={open ? 0 : -1}
                 className="flex items-center gap-3 rounded-2xl border border-line bg-white p-4">
