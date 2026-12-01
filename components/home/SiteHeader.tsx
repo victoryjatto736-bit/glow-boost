@@ -14,9 +14,10 @@ export default function SiteHeader({ name, loggedIn, isAdmin }: { name: string; 
     return () => window.removeEventListener('scroll', on);
   }, []);
   const links = [
+    ['#features', 'Features'],
     ['#services', 'Services'],
     ['#calculator', 'Prices'],
-    ['#how', 'How it works'],
+    ['#api', 'API'],
     ['#faq', 'FAQ'],
   ];
   return (
