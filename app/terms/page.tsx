@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { getSettings } from '@/lib/settings';
 
+export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Terms of service' };
 
 export default async function Terms() {
