@@ -3,7 +3,8 @@
 @tailwind utilities;
 
 @layer base {
-  html { -webkit-tap-highlight-color: transparent; }
+  html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+  body { overflow-x: hidden; }
   body { @apply bg-blush text-ink font-sans antialiased; }
   h1, h2, h3 { @apply font-display; }
   :focus-visible { @apply outline-none ring-2 ring-rose ring-offset-2 ring-offset-blush; }
@@ -18,7 +19,7 @@
   .btn-danger { @apply btn border-[1.5px] border-[#F5B5C3] bg-[#FFF0F3] text-[#A3123F] hover:bg-[#FFE1E8]; }
   .card { @apply rounded-3xl border border-line bg-white; }
   .label { @apply flex flex-col gap-2 text-sm font-bold text-muted; }
-  .input { @apply w-full rounded-2xl border-[1.5px] border-field bg-white px-4 py-3 font-medium text-ink
+  .input { @apply w-full rounded-2xl border-[1.5px] border-field bg-white px-4 py-3 text-base font-medium text-ink
            placeholder:text-sub/70 focus:border-rose focus:outline-none focus:ring-4 focus:ring-rose/10; }
   .chip { @apply rounded-full border-[1.5px] px-4 py-2.5 text-sm font-bold transition; }
   .chip-on { @apply chip border-ink bg-ink text-white; }
@@ -27,6 +28,12 @@
   .th { @apply px-5 py-3 whitespace-nowrap; }
   .td { @apply px-5 py-4 align-top; }
   .page-title { @apply font-display text-3xl font-extrabold tracking-tight sm:text-4xl; }
+}
+
+/* iPhones zoom the page in when you tap a field whose text is smaller than 16px,
+   and stay zoomed — which pushes the page off the right edge. Keep every field at 16px on phones. */
+@media (max-width: 767px) {
+  input, select, textarea { font-size: 16px !important; }
 }
 
 .no-scrollbar::-webkit-scrollbar { display: none; }
