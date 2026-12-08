@@ -31,7 +31,7 @@ export default function PriceCalculator({ services }: { services: PublicService[
   return (
     <div className="grid gap-6 rounded-[32px] border border-line bg-white p-6 shadow-card sm:p-8 lg:grid-cols-[1.3fr_1fr]">
       <div className="flex flex-col gap-5">
-        <div role="group" aria-label="Platform" className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1">
+        <div role="group" aria-label="Platform" className="no-scrollbar flex max-w-full gap-2 overflow-x-auto">
           {platforms.map((p) => (
             <button key={p} type="button" onClick={() => { setPlatform(p); setServiceId(null); }}
               className={`${p === platform ? 'chip-on' : 'chip-off'} whitespace-nowrap`}>{p}</button>

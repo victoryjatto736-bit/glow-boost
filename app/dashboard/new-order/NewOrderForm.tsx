@@ -71,7 +71,7 @@ export default function NewOrderForm({ services, balance, initialService, initia
               placeholder="Search e.g. “instagram followers”" aria-label="Search services" />
           </div>
           {!searching && (
-            <div role="group" aria-label="Platform" className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+            <div role="group" aria-label="Platform" className="no-scrollbar flex max-w-full gap-2 overflow-x-auto pb-1">
               {platforms.map((p) => (
                 <button key={p} type="button" onClick={() => choosePlatform(p)} aria-pressed={p === platform}
                   className={`${p === platform ? 'chip-on' : 'chip-off'} whitespace-nowrap`}>{p}</button>
@@ -107,7 +107,7 @@ export default function NewOrderForm({ services, balance, initialService, initia
               ].map(([k, v]) => (
                 <div key={k} className="flex flex-col"><span className="font-semibold text-sub">{k}</span><span className="font-bold">{v}</span></div>
               ))}
-              {svc.description && <p className="col-span-2 whitespace-pre-line leading-relaxed text-muted sm:col-span-4">{svc.description}</p>}
+              {svc.description && <p className="col-span-2 whitespace-pre-line leading-relaxed [overflow-wrap:anywhere] text-muted sm:col-span-4">{svc.description}</p>}
             </div>
           )}
         </Step>

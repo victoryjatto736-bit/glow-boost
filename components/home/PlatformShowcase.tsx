@@ -21,7 +21,7 @@ export default function PlatformShowcase({ services }: { services: PublicService
 
   return (
     <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
-      <div role="tablist" aria-label="Platforms" className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0">
+      <div role="tablist" aria-label="Platforms" className="no-scrollbar flex max-w-full gap-2 overflow-x-auto lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0">
         {platforms.map(({ p, n }) => (
           <button key={p} role="tab" aria-selected={p === active} type="button" onClick={() => setActive(p)}
             className={`flex flex-none items-center justify-between gap-4 rounded-2xl px-5 py-4 text-left font-bold transition ${

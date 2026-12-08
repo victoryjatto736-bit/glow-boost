@@ -27,7 +27,7 @@ export default function WhatsAppButton({ number }: { number: string }) {
       </span>
       <a href={`https://wa.me/${number}?text=${text}`} target="_blank" rel="noopener noreferrer" aria-label="Chat with us on WhatsApp"
         className="group relative flex h-14 w-14 items-center justify-center rounded-full bg-[#25D366] text-white shadow-[0_12px_30px_-8px_rgba(37,211,102,0.6)] transition hover:scale-105">
-        <span aria-hidden className="absolute inset-0 animate-ping rounded-full bg-[#25D366] opacity-30 motion-reduce:animate-none" />
+        <span aria-hidden className="wa-ping absolute inset-0 rounded-full bg-[#25D366] opacity-30" />
         <span className="relative"><WhatsAppGlyph size={28} /></span>
       </a>
     </div>
