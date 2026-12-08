@@ -335,6 +335,7 @@ export default async function Home() {
               text="Every account gets a personal API key in the standard SMM format — services, add, status, refill and balance." />
             <div className="mt-6 flex flex-wrap gap-3">
               <Link href={user ? '/dashboard/api' : '/signup'} className="btn-dark">Get your API key</Link>
+              <Link href="/api-docs" className="btn-ghost">Read the API guide</Link>
             </div>
           </Reveal>
           <Reveal delay={120}>
@@ -403,7 +404,7 @@ quantity = 1000
             <p className="max-w-xs text-sm leading-relaxed text-muted">Followers, likes and views for every platform — with a naira wallet and automatic refunds.</p>
           </div>
           {[
-            ['Product', [['/services', 'All services'], ['#calculator', 'Prices'], ['#api', 'Reseller API']]],
+            ['Product', [['/services', 'All services'], ['#calculator', 'Prices'], ['/api-docs', 'Reseller API']]],
             ['Account', [['/signup', 'Sign up'], ['/login', 'Log in'], ['/dashboard', 'Dashboard']]],
             ['Help', [['#faq', 'FAQ'], ['/terms', 'Terms'], ['/dashboard/tickets', 'Support']]],
           ].map(([h, links]) => (

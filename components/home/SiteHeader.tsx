@@ -8,7 +8,7 @@ const LINKS = [
   ['/#features', 'Features', 'sparkle', 'Everything inside your dashboard'],
   ['/services', 'Services', 'grid', 'All platforms and live prices'],
   ['/#calculator', 'Prices', 'wallet', 'Work out your cost'],
-  ['/#api', 'API', 'code', 'For resellers'],
+  ['/api-docs', 'API', 'code', 'For resellers'],
   ['/#faq', 'FAQ', 'chat', 'Questions, answered'],
 ] as const;
 
