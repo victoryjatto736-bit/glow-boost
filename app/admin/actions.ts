@@ -8,6 +8,7 @@ import { provider } from '@/lib/provider';
 import { getSettings, setSetting } from '@/lib/settings';
 import { detectPlatform } from '@/lib/format';
 import { sellPrice } from '@/lib/pricing';
+import { syncProviderServices, reportMessage } from '@/lib/sync';
 import { recheckPayment, recheckPendingPayments, completePayment } from '@/lib/payments';
 import type { FormState } from '@/components/FormMessage';
 
@@ -19,37 +20,16 @@ async function log(adminId: number, action: string, details: string) {
 
 export async function syncServicesAction(_: FormState): Promise<FormState> {
   const admin = await requireAdmin();
-  const s = await getSettings();
-  let list;
+  let report;
   try {
-    list = await provider.services();
+    report = await syncProviderServices();
   } catch (e: any) {
     return { error: `Provider error: ${e?.message || 'could not load services'}` };
   }
-  if (!Array.isArray(list)) return { error: 'Provider returned an unexpected services list.' };
-  let added = 0, updated = 0;
-  for (const p of list) {
-    const pid = Number(p.service);
-    if (!pid) continue;
-    const rate = Number(p.rate) || 0;
-    const price = sellPrice(rate, s);
-    const platform = detectPlatform(`${p.category} ${p.name}`);
-    const r = await sql`
-      INSERT INTO services (provider_service_id, name, category, platform, type, description, rate, price, min_qty, max_qty, refill, cancel, enabled)
-      VALUES (${pid}, ${p.name}, ${p.category || 'Other'}, ${platform}, ${p.type || 'Default'}, ${p.description || null},
-              ${rate}, ${price}, ${Number(p.min) || 10}, ${Number(p.max) || 100000}, ${!!p.refill}, ${!!p.cancel}, false)
-      ON CONFLICT (provider_service_id) DO UPDATE SET
-        rate = EXCLUDED.rate,
-        min_qty = EXCLUDED.min_qty, max_qty = EXCLUDED.max_qty,
-        refill = EXCLUDED.refill, cancel = EXCLUDED.cancel,
-        price = CASE WHEN services.price_locked THEN services.price ELSE EXCLUDED.price END,
-        updated_at = now()
-      RETURNING (xmax = 0) AS inserted`;
-    if (r[0]?.inserted) added++; else updated++;
-  }
-  await log(admin.id, 'sync_services', `${added} added, ${updated} updated`);
+  const m = reportMessage(report);
+  await log(admin.id, 'sync_services', m.text);
   revalidatePath('/admin/services');
-  return { message: `Synced: ${added} new services (hidden until you turn them on), ${updated} updated.` };
+  return m.ok ? { message: m.text } : { error: m.text };
 }
 
 export async function repriceAllAction(_: FormState): Promise<FormState> {

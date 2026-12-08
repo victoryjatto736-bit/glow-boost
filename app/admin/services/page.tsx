@@ -3,6 +3,7 @@ import { query, num } from '@/lib/db';
 import { getSettings } from '@/lib/settings';
 import { naira, int } from '@/lib/format';
 import { sellPrice } from '@/lib/pricing';
+import { lastSyncReport, reportMessage } from '@/lib/sync';
 import ActionForm from '@/components/ActionForm';
 import SubmitButton from '@/components/SubmitButton';
 import Pagination from '@/components/Pagination';
@@ -16,6 +17,8 @@ const PER = 50;
 
 export default async function AdminServices({ searchParams }: { searchParams: { q?: string; platform?: string; show?: string; page?: string } }) {
   const s = await getSettings();
+  const report = await lastSyncReport();
+  const rep = report ? reportMessage(report) : null;
   const q = (searchParams.q || '').trim();
   const platform = searchParams.platform || '';
   const show = searchParams.show || 'all';
@@ -44,7 +47,13 @@ export default async function AdminServices({ searchParams }: { searchParams: { 
       <div className="grid gap-4 lg:grid-cols-3">
         <section className="card flex flex-col gap-3 p-5">
           <h2 className="font-bold">1 · Sync from provider</h2>
-          <p className="text-sm text-muted">Pulls the provider’s full list, updates costs and limits, and adds anything new (hidden).</p>
+          <p className="text-sm text-muted">Pulls BlaqViral’s full list, updates costs and limits, adds anything new (hidden), checks nothing is missing, and hides services BlaqViral removed. Also runs automatically every day.</p>
+          {report && rep && (
+            <div className={`rounded-2xl p-3 text-sm ${rep.ok ? 'bg-[#E7F6EE] text-[#1E6B45]' : 'bg-[#FFF2DB] text-[#8A5300]'}`}>
+              <p className="font-bold">{rep.ok ? `✓ All ${report.providerTotal} BlaqViral services are on your site` : `⚠ ${report.missing + report.skipped} BlaqViral services missing`}</p>
+              <p className="mt-1 text-xs">BlaqViral: {report.providerTotal} · On your site: {report.onSite}{report.removedFromProvider ? ` · Removed by BlaqViral: ${report.removedFromProvider}` : ''} · Last checked {new Date(report.at).toLocaleString('en-NG', { timeZone: 'Africa/Lagos', dateStyle: 'medium', timeStyle: 'short' })}</p>
+            </div>
+          )}
           <ActionForm action={syncServicesAction}>
             <SubmitButton className="btn-dark self-start" pendingText="Syncing…"><Icon name="refresh" size={18} />Sync services</SubmitButton>
           </ActionForm>

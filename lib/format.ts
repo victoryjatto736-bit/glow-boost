@@ -38,7 +38,8 @@ export function detectPlatform(text: string) {
     ['instagram', 'Instagram'], ['tiktok', 'TikTok'], ['youtube', 'YouTube'], ['facebook', 'Facebook'],
     ['twitter', 'X'], [' x ', 'X'], ['telegram', 'Telegram'], ['snapchat', 'Snapchat'], ['spotify', 'Spotify'],
     ['threads', 'Threads'], ['linkedin', 'LinkedIn'], ['whatsapp', 'WhatsApp'], ['twitch', 'Twitch'],
-    ['discord', 'Discord'], ['audiomack', 'Audiomack'], ['boomplay', 'Boomplay'],
+    ['discord', 'Discord'], ['audiomack', 'Audiomack'], ['boomplay', 'Boomplay'], ['reddit', 'Reddit'],
+    ['pinterest', 'Pinterest'], ['soundcloud', 'SoundCloud'],
   ];
   for (const [k, v] of map) if (` ${t} `.includes(k)) return v;
   return 'Other';
