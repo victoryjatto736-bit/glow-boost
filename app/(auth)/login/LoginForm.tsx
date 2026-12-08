@@ -25,7 +25,7 @@ export default function LoginForm({ next }: { next: string }) {
       </div>
       <SubmitButton className="btn-primary py-4 text-base" pendingText="Logging in…">Log in</SubmitButton>
       <p className="text-center text-sm text-muted">
-        New here? <Link href="/signup" className="font-bold">Create a free account</Link>
+        New here? <Link href={next ? `/signup?next=${encodeURIComponent(next)}` : '/signup'} className="font-bold">Create a free account</Link>
       </p>
     </form>
   );

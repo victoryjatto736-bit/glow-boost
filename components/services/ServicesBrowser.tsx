@@ -6,9 +6,9 @@ import type { Svc } from '@/lib/services';
 
 const fmt = (n: number) => '₦' + n.toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-export default function ServicesBrowser({ services }: { services: Svc[] }) {
+export default function ServicesBrowser({ services, initialPlatform }: { services: Svc[]; initialPlatform?: string }) {
   const platforms = useMemo(() => ['All', ...Array.from(new Set(services.map((s) => s.platform)))], [services]);
-  const [platform, setPlatform] = useState('All');
+  const [platform, setPlatform] = useState(initialPlatform && services.some((s) => s.platform === initialPlatform) ? initialPlatform : 'All');
   const [q, setQ] = useState('');
   const [sort, setSort] = useState<'default' | 'cheap' | 'pricey'>('default');
 
@@ -66,7 +66,7 @@ export default function ServicesBrowser({ services }: { services: Svc[] }) {
                     <td className="td font-bold text-rose-deep">{fmt(s.price)}</td>
                     <td className="td">{s.min_qty.toLocaleString()} / {s.max_qty.toLocaleString()}</td>
                     <td className="td">{s.refill ? <Icon name="check" className="text-[#1E6B45]" /> : <span className="text-sub">—</span>}</td>
-                    <td className="td"><Link href={`/dashboard/new-order?service=${s.id}`} className="btn-primary px-4 py-2 text-xs">Order</Link></td>
+                    <td className="td"><Link href={`/checkout?service=${s.id}`} className="btn-primary px-4 py-2 text-xs">Order</Link></td>
                   </tr>
                 ))}
               </tbody>

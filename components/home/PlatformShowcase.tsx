@@ -37,7 +37,7 @@ export default function PlatformShowcase({ services }: { services: PublicService
             <h3 className="text-2xl font-bold">{active}</h3>
             <p className="text-sm text-sub">{count} services · cheapest shown first</p>
           </div>
-          <Link href="/dashboard/services" className="btn-ghost px-4 py-2 text-sm">See all <Icon name="arrow" size={16} /></Link>
+          <Link href={`/services?platform=${encodeURIComponent(active)}`} className="btn-ghost px-4 py-2 text-sm">See all <Icon name="arrow" size={16} /></Link>
         </div>
         <ul>
           {list.map((s) => (
@@ -53,7 +53,7 @@ export default function PlatformShowcase({ services }: { services: PublicService
                   <span className="block font-display text-lg font-extrabold text-rose-deep">{fmt(s.price)}</span>
                   <span className="block text-[11px] font-semibold text-sub">per 1,000</span>
                 </span>
-                <Link href={`/dashboard/new-order?service=${s.id}`} className="btn-primary px-4 py-2 text-sm">Order</Link>
+                <Link href={`/checkout?service=${s.id}`} className="btn-primary px-4 py-2 text-sm">Order</Link>
               </span>
             </li>
           ))}

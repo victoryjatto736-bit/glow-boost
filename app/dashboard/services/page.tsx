@@ -1,5 +1,5 @@
 import { enabledServices } from '@/lib/services';
-import ServicesBrowser from './ServicesBrowser';
+import ServicesBrowser from '@/components/services/ServicesBrowser';
 
 export const metadata = { title: 'Services' };
 

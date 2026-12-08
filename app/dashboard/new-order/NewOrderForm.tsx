@@ -1,10 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { useFormState } from 'react-dom';
-import { placeOrderAction, type OrderState } from '../actions';
-import SubmitButton from '@/components/SubmitButton';
-import FormMessage from '@/components/FormMessage';
+import { useMemo, useState } from 'react';
 import Icon from '@/components/Icon';
 import type { Svc } from '@/lib/services';
 
@@ -32,15 +28,6 @@ export default function NewOrderForm({ services, balance, initialService, initia
   const [serviceId, setServiceId] = useState<number | undefined>(start?.id);
   const [search, setSearch] = useState('');
   const [qty, setQty] = useState<number>(initialQty || start?.min_qty || 1000);
-  const [state, action] = useFormState<OrderState, FormData>(placeOrderAction, undefined);
-  const formRef = useRef<HTMLFormElement>(null);
-
-  useEffect(() => {
-    if (state?.ok) {
-      const link = formRef.current?.querySelector<HTMLInputElement>('input[name=link]');
-      if (link) link.value = '';
-    }
-  }, [state]);
 
   const searching = search.trim().length > 1;
   const list = searching
@@ -80,13 +67,8 @@ export default function NewOrderForm({ services, balance, initialService, initia
 
   return (
     <div className="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
-      <form ref={formRef} action={action} className="card flex flex-col gap-5 p-6">
-        <FormMessage state={state} />
-        {state?.ok && (
-          <div className="-mt-2 flex gap-3 text-sm font-bold">
-            <Link href="/dashboard/orders">View my orders →</Link>
-          </div>
-        )}
+      {/* Goes to the checkout page to review and pay */}
+      <form action="/checkout" method="get" className="card flex flex-col gap-5 p-6">
 
         <div className="relative">
           <Icon name="search" size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sub" />
@@ -142,7 +124,7 @@ export default function NewOrderForm({ services, balance, initialService, initia
 
         <div className="label">
           <label htmlFor="quantity">Quantity</label>
-          <input id="quantity" className="input" type="number" name="quantity" inputMode="numeric" required
+          <input id="quantity" className="input" type="number" name="qty" inputMode="numeric" required
             min={svc?.min_qty} max={svc?.max_qty} value={qty} onChange={(e) => setQty(Math.max(0, Number(e.target.value) || 0))} />
           <div className="flex flex-wrap gap-2">
             {[100, 500, 1000, 2500, 5000, 10000].filter((p) => svc && p >= svc.min_qty && p <= svc.max_qty).map((p) => (
@@ -152,9 +134,9 @@ export default function NewOrderForm({ services, balance, initialService, initia
           {svc && !qtyOk && <span className="text-sm font-bold text-[#A3123F]">Must be between {svc.min_qty.toLocaleString()} and {svc.max_qty.toLocaleString()}.</span>}
         </div>
 
-        <SubmitButton className="btn-primary py-4 text-base" pendingText="Placing order…">
-          Place order · {fmt(charge)}
-        </SubmitButton>
+        <button type="submit" disabled={!svc || !qtyOk} className="btn-primary py-4 text-base">
+          Continue to checkout · {fmt(charge)} <Icon name="arrow" size={18} />
+        </button>
       </form>
 
       <aside className="flex flex-col gap-4">

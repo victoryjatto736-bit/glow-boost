@@ -5,11 +5,11 @@ import Logo from '../Logo';
 import Icon from '../Icon';
 
 const LINKS = [
-  ['#features', 'Features', 'sparkle', 'Everything inside your dashboard'],
-  ['#services', 'Services', 'grid', 'Platforms and live prices'],
-  ['#calculator', 'Prices', 'wallet', 'Work out your cost'],
-  ['#api', 'API', 'code', 'For resellers'],
-  ['#faq', 'FAQ', 'chat', 'Questions, answered'],
+  ['/#features', 'Features', 'sparkle', 'Everything inside your dashboard'],
+  ['/services', 'Services', 'grid', 'All platforms and live prices'],
+  ['/#calculator', 'Prices', 'wallet', 'Work out your cost'],
+  ['/#api', 'API', 'code', 'For resellers'],
+  ['/#faq', 'FAQ', 'chat', 'Questions, answered'],
 ] as const;
 
 export default function SiteHeader({ name, loggedIn, isAdmin, whatsapp }: {

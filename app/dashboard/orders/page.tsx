@@ -102,7 +102,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: { tab
               <tbody>
                 {rows.map((o) => (
                   <tr key={o.id} className="border-t border-line">
-                    <td className="td"><span className="font-bold">#{o.id}</span><span className="block text-xs text-sub">{dateTime(o.created_at)}</span></td>
+                    <td className="td"><Link href={`/dashboard/orders/${o.id}`} className="font-bold">#{o.id}</Link><span className="block text-xs text-sub">{dateTime(o.created_at)}</span></td>
                     <td className="td max-w-[220px] font-semibold">{o.service_name}</td>
                     <td className="td max-w-[200px]"><a href={o.link.startsWith('http') ? o.link : undefined} target="_blank" rel="noopener noreferrer" className="block truncate font-semibold">{o.link}</a></td>
                     <td className="td">{int(o.quantity)}</td>
@@ -117,7 +117,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: { tab
                           <button className="btn-ghost px-3 py-1.5 text-xs"><Icon name="refresh" size={14} />Refill</button>
                         </form>
                       ) : (
-                        <Link href={`/dashboard/tickets?order=${o.id}`} className="text-xs font-bold">Get help</Link>
+                        <Link href={`/dashboard/orders/${o.id}`} className="text-xs font-bold">Details</Link>
                       )}
                     </td>
                   </tr>

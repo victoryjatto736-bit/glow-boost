@@ -82,7 +82,13 @@ CREATE TABLE IF NOT EXISTS payments (
   status     TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','success','failed')),
   gateway_ref TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  paid_at    TIMESTAMPTZ
+  paid_at    TIMESTAMPTZ,
+  -- checkout: an order to place automatically once this payment succeeds
+  pending_service_id INTEGER,
+  pending_link       TEXT,
+  pending_qty        INTEGER,
+  pending_order_id   INTEGER,
+  pending_error      TEXT
 );
 CREATE INDEX IF NOT EXISTS payments_user_idx ON payments(user_id, created_at DESC);
 

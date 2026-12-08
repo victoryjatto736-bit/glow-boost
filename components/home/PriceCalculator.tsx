@@ -68,7 +68,7 @@ export default function PriceCalculator({ services }: { services: PublicService[
           )}
           {svc && !valid && <span className="text-sm font-bold text-rose-light">Quantity must be between {svc.min_qty.toLocaleString()} and {svc.max_qty.toLocaleString()}.</span>}
         </div>
-        <Link href={svc ? `/dashboard/new-order?service=${svc.id}&qty=${qty}` : '/signup'} className="btn-primary py-4">
+        <Link href={svc ? `/checkout?service=${svc.id}&qty=${qty}` : '/signup'} className="btn-primary py-4">
           Order this now
         </Link>
       </div>

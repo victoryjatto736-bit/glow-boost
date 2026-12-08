@@ -5,6 +5,7 @@ import { naira, nairaShort, int, timeAgo } from '@/lib/format';
 import StatCard from '@/components/StatCard';
 import BarChart from '@/components/BarChart';
 import StatusBadge from '@/components/StatusBadge';
+import SetupChecklist from '@/components/admin/SetupChecklist';
 
 export const metadata = { title: 'Admin overview' };
 
@@ -53,6 +54,8 @@ export default async function AdminOverview() {
           <Link href="/admin/orders?tab=attention" className="btn-primary">Orders needing attention · {int(pending[0].n)}</Link>
         </div>
       </div>
+
+      <SetupChecklist providerOk={!!providerBal} />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <StatCard label="Revenue today" value={nairaShort(t.revenue)} icon="chart" tone="ink" />

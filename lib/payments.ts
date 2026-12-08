@@ -1,7 +1,9 @@
 import 'server-only';
 import crypto from 'node:crypto';
 import { sql, num } from './db';
-import { credit } from './wallet';
+import { credit, placeOrder } from './wallet';
+
+export type PendingOrder = { serviceId: number; link: string; quantity: number };
 
 const SITE = () => (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '');
 
@@ -10,9 +12,10 @@ export function newReference(prefix: string) {
 }
 
 /** Start a Paystack checkout. Returns the URL to redirect the customer to. */
-export async function paystackInit(user: { id: number; email: string }, amount: number) {
+export async function paystackInit(user: { id: number; email: string }, amount: number, pending?: PendingOrder) {
   const reference = newReference('PS');
-  await sql`INSERT INTO payments (user_id, gateway, reference, amount) VALUES (${user.id}, 'paystack', ${reference}, ${amount})`;
+  await sql`INSERT INTO payments (user_id, gateway, reference, amount, pending_service_id, pending_link, pending_qty)
+            VALUES (${user.id}, 'paystack', ${reference}, ${amount}, ${pending?.serviceId ?? null}, ${pending?.link ?? null}, ${pending?.quantity ?? null})`;
   const res = await fetch('https://api.paystack.co/transaction/initialize', {
     method: 'POST',
     headers: { Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`, 'Content-Type': 'application/json' },
@@ -47,9 +50,10 @@ export function paystackSignatureOk(raw: string, signature: string | null) {
 }
 
 /** Start a Flutterwave checkout. */
-export async function flutterwaveInit(user: { id: number; email: string; name: string }, amount: number) {
+export async function flutterwaveInit(user: { id: number; email: string; name: string }, amount: number, pending?: PendingOrder) {
   const reference = newReference('FW');
-  await sql`INSERT INTO payments (user_id, gateway, reference, amount) VALUES (${user.id}, 'flutterwave', ${reference}, ${amount})`;
+  await sql`INSERT INTO payments (user_id, gateway, reference, amount, pending_service_id, pending_link, pending_qty)
+            VALUES (${user.id}, 'flutterwave', ${reference}, ${amount}, ${pending?.serviceId ?? null}, ${pending?.link ?? null}, ${pending?.quantity ?? null})`;
   const res = await fetch('https://api.flutterwave.com/v3/payments', {
     method: 'POST',
     headers: { Authorization: `Bearer ${process.env.FLUTTERWAVE_SECRET_KEY}`, 'Content-Type': 'application/json' },
@@ -98,5 +102,12 @@ export async function completePayment(reference: string, paidAmount: number, gat
   if (!won[0]) return true;
   const gw = p.gateway === 'paystack' ? 'Paystack' : 'Flutterwave';
   await credit(p.user_id, num(p.amount), 'deposit', `Wallet top-up · ${gw}`, reference);
+
+  // Checkout payment: place the order now. This branch runs once, for the request that won the update above.
+  if (p.pending_service_id && p.pending_link && p.pending_qty) {
+    const r = await placeOrder(p.user_id, p.pending_service_id, p.pending_link, p.pending_qty);
+    if (r.ok) await sql`UPDATE payments SET pending_order_id = ${r.orderId} WHERE id = ${p.id}`;
+    else await sql`UPDATE payments SET pending_error = ${r.error} WHERE id = ${p.id}`;
+  }
   return true;
 }

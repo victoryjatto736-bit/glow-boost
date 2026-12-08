@@ -125,7 +125,7 @@ export default async function Overview({ searchParams }: { searchParams: { welco
               <tbody>
                 {recent.map((o) => (
                   <tr key={o.id} className="border-t border-line">
-                    <td className="td font-bold">#{o.id}</td>
+                    <td className="td"><Link href={`/dashboard/orders/${o.id}`} className="font-bold">#{o.id}</Link></td>
                     <td className="td">{o.service_name}</td>
                     <td className="td">{int(o.quantity)}</td>
                     <td className="td font-semibold">{naira(o.charge)}</td>

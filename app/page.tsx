@@ -403,7 +403,7 @@ quantity = 1000
             <p className="max-w-xs text-sm leading-relaxed text-muted">Followers, likes and views for every platform — with a naira wallet and automatic refunds.</p>
           </div>
           {[
-            ['Product', [['#services', 'Services'], ['#calculator', 'Prices'], ['#api', 'Reseller API']]],
+            ['Product', [['/services', 'All services'], ['#calculator', 'Prices'], ['#api', 'Reseller API']]],
             ['Account', [['/signup', 'Sign up'], ['/login', 'Log in'], ['/dashboard', 'Dashboard']]],
             ['Help', [['#faq', 'FAQ'], ['/terms', 'Terms'], ['/dashboard/tickets', 'Support']]],
           ].map(([h, links]) => (

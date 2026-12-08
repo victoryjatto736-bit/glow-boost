@@ -38,7 +38,7 @@ export async function signupAction(_: FormState, fd: FormData): Promise<FormStat
     VALUES (${name}, ${username}, ${email}, ${phone || null}, ${hash}, ${role}, ${newApiKey()}, now())
     RETURNING id, role`;
   await createSession(rows[0].id, rows[0].role);
-  redirect(role === 'admin' ? '/admin' : '/dashboard?welcome=1');
+  redirect(safeNext(fd.get('next')) || (role === 'admin' ? '/admin' : '/dashboard?welcome=1'));
 }
 
 export async function loginAction(_: FormState, fd: FormData): Promise<FormState> {
