@@ -7,7 +7,7 @@ import { requireUser } from '@/lib/auth';
 import { placeOrder } from '@/lib/wallet';
 import { provider } from '@/lib/provider';
 import { getSettings } from '@/lib/settings';
-import { paystackInit, flutterwaveInit } from '@/lib/payments';
+import { paystackInit, flutterwaveInit, recheckPayment, recoverPaymentForUser } from '@/lib/payments';
 import { newApiKey } from '@/lib/apikey';
 import type { FormState } from '@/components/FormMessage';
 
@@ -134,4 +134,30 @@ export async function changePasswordAction(_: FormState, fd: FormData): Promise<
   if (next !== confirm) return { error: 'The new passwords do not match.' };
   await sql`UPDATE users SET password_hash = ${await bcrypt.hash(next, 11)} WHERE id = ${user.id}`;
   return { message: 'Password changed.' };
+}
+
+/* ───────────── Payment recovery ───────────── */
+
+export async function recheckMyPaymentAction(fd: FormData) {
+  const user = await requireUser();
+  const ref = String(fd.get('reference') || '');
+  const own = (await sql`SELECT 1 FROM payments WHERE reference = ${ref} AND user_id = ${user.id}`)[0];
+  let r = 'not_found';
+  if (own) r = await recheckPayment(ref, true);
+  revalidatePath('/dashboard', 'layout');
+  redirect(`/dashboard/funds?recheck=${r}`);
+}
+
+export async function recoverPaymentAction(_: FormState, fd: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const input = String(fd.get('reference') || '').trim().slice(0, 120);
+  if (input.length < 5) return { error: 'Paste the reference from your Paystack or Flutterwave receipt.' };
+  const recent = (await sql`SELECT count(*) AS n FROM payments WHERE user_id = ${user.id} AND last_checked_at > now() - interval '1 minute'`)[0];
+  if (Number(recent.n) >= 5) return { error: 'Please wait a minute before checking again.' };
+  const { result, amount } = await recoverPaymentForUser(user.id, input);
+  revalidatePath('/dashboard', 'layout');
+  if (result === 'success') return { message: `Found it — ₦${Number(amount).toLocaleString('en-NG')} is in your wallet.` };
+  if (result === 'pending') return { error: 'Paystack/Flutterwave hasn’t confirmed this payment yet. If you were debited, it usually confirms within a few minutes — we keep checking automatically. If it’s been over an hour, open a support ticket with this reference.' };
+  if (result === 'failed') return { error: 'This payment was not completed or the amount didn’t match. If you were debited, open a support ticket with this reference.' };
+  return { error: 'We couldn’t find a payment with that reference on your account. Check it matches your receipt (it starts with PS_ or FW_), or use the Flutterwave transaction ID.' };
 }

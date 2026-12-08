@@ -10,8 +10,9 @@ const body = Plus_Jakarta_Sans({ subsets: ['latin'], weight: ['400', '500', '600
 const name = process.env.NEXT_PUBLIC_SITE_NAME || 'GlowBoost';
 
 export const metadata: Metadata = {
-  title: { default: `${name} — Grow your socials, the pretty way`, template: `%s · ${name}` },
+  title: { default: `${name} — Your Social Growth, Beautifully Boosted`, template: `%s · ${name}` },
   description: 'Boost followers, likes and views on Instagram, TikTok, X, YouTube and more. Fund your wallet and order in seconds.',
+  openGraph: { images: ['/brand/logo.png'], siteName: name, type: 'website' },
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'),
 };
 

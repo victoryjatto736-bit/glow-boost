@@ -111,3 +111,79 @@ export async function completePayment(reference: string, paidAmount: number, gat
   }
   return true;
 }
+
+/* ───────────── Payment recovery ─────────────
+   A payment can be stuck "pending" when the customer closed the page before being
+   redirected back, or the webhook was delayed. These helpers ask Paystack/Flutterwave
+   directly and credit the wallet if the money was actually received. completePayment()
+   is idempotent, so checking the same payment many times never credits twice. */
+
+export async function flutterwaveVerifyByRef(txRef: string) {
+  const res = await fetch(`https://api.flutterwave.com/v3/transactions/verify_by_reference?tx_ref=${encodeURIComponent(txRef)}`, {
+    headers: { Authorization: `Bearer ${process.env.FLUTTERWAVE_SECRET_KEY}` },
+    cache: 'no-store',
+  });
+  const data = await res.json();
+  const d = data.data;
+  if (data.status !== 'success' || d?.status !== 'successful' || d?.currency !== 'NGN' || d?.tx_ref !== txRef) return false;
+  return completePayment(txRef, Number(d.amount), String(d.id));
+}
+
+export type RecheckResult = 'success' | 'pending' | 'failed' | 'not_found';
+
+/** Ask the gateway about one payment. Skips if it was checked in the last 20 seconds (unless force). */
+export async function recheckPayment(reference: string, force = false): Promise<RecheckResult> {
+  const p = (await sql`SELECT * FROM payments WHERE reference = ${reference}`)[0];
+  if (!p) return 'not_found';
+  if (p.status === 'success') return 'success';
+  if (p.status === 'failed') return 'failed';
+  if (!force && p.last_checked_at && Date.now() - new Date(p.last_checked_at).getTime() < 20_000) return 'pending';
+  await sql`UPDATE payments SET last_checked_at = now(), check_count = check_count + 1 WHERE id = ${p.id}`;
+  try {
+    if (p.gateway === 'paystack') await paystackVerify(reference);
+    else await flutterwaveVerifyByRef(reference);
+  } catch {
+    /* gateway unreachable — stays pending, try again later */
+  }
+  const after = (await sql`SELECT status FROM payments WHERE id = ${p.id}`)[0];
+  return after.status === 'success' ? 'success' : after.status === 'failed' ? 'failed' : 'pending';
+}
+
+/** Re-check recent pending payments (all users, or one user). Returns how many got credited. */
+export async function recheckPendingPayments(opts: { userId?: number; days?: number; limit?: number } = {}) {
+  const days = opts.days ?? 3;
+  const limit = opts.limit ?? 50;
+  const rows = opts.userId
+    ? await sql`SELECT reference FROM payments WHERE user_id = ${opts.userId} AND status = 'pending'
+                AND created_at > now() - make_interval(days => ${days}) ORDER BY id DESC LIMIT ${limit}`
+    : await sql`SELECT reference FROM payments WHERE status = 'pending'
+                AND created_at > now() - make_interval(days => ${days}) ORDER BY id DESC LIMIT ${limit}`;
+  let credited = 0;
+  for (const r of rows) if ((await recheckPayment(r.reference)) === 'success') credited++;
+  return { checked: rows.length, credited };
+}
+
+/**
+ * Customer enters a reference from their receipt: our reference (PS_… / FW_…)
+ * or a numeric Flutterwave transaction ID. Only payments that belong to this user are touched.
+ */
+export async function recoverPaymentForUser(userId: number, input: string): Promise<{ result: RecheckResult; amount?: number }> {
+  const ref = input.trim();
+  if (!ref) return { result: 'not_found' };
+  let p = (await sql`SELECT * FROM payments WHERE user_id = ${userId} AND (reference = ${ref} OR gateway_ref = ${ref})`)[0];
+
+  if (!p && /^\d{5,}$/.test(ref) && process.env.FLUTTERWAVE_SECRET_KEY) {
+    // Flutterwave transaction ID: look it up to find which of our payments it belongs to.
+    try {
+      const res = await fetch(`https://api.flutterwave.com/v3/transactions/${ref}/verify`, {
+        headers: { Authorization: `Bearer ${process.env.FLUTTERWAVE_SECRET_KEY}` }, cache: 'no-store',
+      });
+      const data = await res.json();
+      const txRef = data?.data?.tx_ref;
+      if (txRef) p = (await sql`SELECT * FROM payments WHERE user_id = ${userId} AND reference = ${txRef}`)[0];
+    } catch { /* ignore */ }
+  }
+  if (!p) return { result: 'not_found' };
+  const result = await recheckPayment(p.reference, true);
+  return { result, amount: num(p.amount) };
+}

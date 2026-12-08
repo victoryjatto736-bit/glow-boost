@@ -8,6 +8,7 @@ import { provider } from '@/lib/provider';
 import { getSettings, setSetting } from '@/lib/settings';
 import { detectPlatform } from '@/lib/format';
 import { sellPrice } from '@/lib/pricing';
+import { recheckPayment, recheckPendingPayments, completePayment } from '@/lib/payments';
 import type { FormState } from '@/components/FormMessage';
 
 async function log(adminId: number, action: string, details: string) {
@@ -225,4 +226,36 @@ export async function saveSettingsAction(_: FormState, fd: FormData): Promise<Fo
   await log(admin.id, 'settings', 'updated site settings');
   revalidatePath('/', 'layout');
   return { message: 'Settings saved.' };
+}
+
+/* ---------- Payment recovery ---------- */
+
+export async function adminRecheckPaymentAction(fd: FormData) {
+  const admin = await requireAdmin();
+  const ref = String(fd.get('reference') || '');
+  const r = await recheckPayment(ref, true);
+  await log(admin.id, 'payment_recheck', `${ref} → ${r}`);
+  revalidatePath('/admin/payments');
+  redirect(`/admin/payments?status=pending&recheck=${r}`);
+}
+
+export async function recheckAllPaymentsAction(_: FormState): Promise<FormState> {
+  const admin = await requireAdmin();
+  const { checked, credited } = await recheckPendingPayments({ days: 7, limit: 100 });
+  await log(admin.id, 'payment_recheck_all', `${checked} checked, ${credited} credited`);
+  revalidatePath('/admin/payments');
+  return { message: checked === 0 ? 'No pending payments from the last 7 days.' : `Checked ${checked} pending payments — ${credited} confirmed and credited.` };
+}
+
+/** For a payment you have confirmed yourself (e.g. in the Paystack dashboard). Credits once, places any checkout order. */
+export async function adminMarkPaidAction(fd: FormData) {
+  const admin = await requireAdmin();
+  const ref = String(fd.get('reference') || '');
+  const p = (await sql`SELECT * FROM payments WHERE reference = ${ref} AND status = 'pending'`)[0];
+  if (p) {
+    await completePayment(ref, num(p.amount), `manual-admin-${admin.id}`);
+    await log(admin.id, 'payment_mark_paid', `${ref} ₦${num(p.amount)} user #${p.user_id}`);
+  }
+  revalidatePath('/admin/payments');
+  redirect('/admin/payments?status=pending&recheck=manual');
 }

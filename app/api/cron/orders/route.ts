@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { syncOrders } from '@/lib/wallet';
+import { recheckPendingPayments } from '@/lib/payments';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -14,8 +15,9 @@ export async function GET(req: Request) {
     return NextResponse.json({ ok: false }, { status: 401 });
   }
   try {
-    const updated = await syncOrders(undefined, 300);
-    return NextResponse.json({ ok: true, updated });
+    const updated = await syncOrders(undefined, 300).catch(() => 0);
+    const payments = await recheckPendingPayments({ days: 3, limit: 100 });
+    return NextResponse.json({ ok: true, updated, payments });
   } catch (e: any) {
     return NextResponse.json({ ok: false, error: e?.message }, { status: 500 });
   }

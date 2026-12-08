@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { requireUser } from '@/lib/auth';
 import { sql } from '@/lib/db';
-import { paystackVerify, flutterwaveVerify } from '@/lib/payments';
+import { paystackVerify, flutterwaveVerify, recheckPayment } from '@/lib/payments';
 import { naira } from '@/lib/format';
 import Icon from '@/components/Icon';
 
@@ -22,6 +22,8 @@ export default async function VerifyPage({ searchParams }: {
       else if (payment.gateway === 'paystack') ok = await paystackVerify(ref);
       else if (payment.gateway === 'flutterwave' && searchParams.transaction_id && searchParams.status !== 'cancelled') {
         ok = await flutterwaveVerify(searchParams.transaction_id, ref);
+      } else if (payment.gateway === 'flutterwave' && searchParams.status !== 'cancelled') {
+        ok = (await recheckPayment(ref, true)) === 'success';
       }
     } catch {
       ok = false;
@@ -43,7 +45,7 @@ export default async function VerifyPage({ searchParams }: {
       </h1>
       <p className="text-muted">
         {!ok
-          ? 'If you completed the payment, it will show in your wallet within a few minutes. If you canceled it, no money was taken.'
+          ? 'If you completed the payment, it will show in your wallet within a few minutes — we keep checking automatically. If you canceled it, no money was taken.'
           : orderId
             ? `${naira(payment?.amount)} was added to your wallet and order #${orderId} has been placed.`
             : orderError
@@ -55,7 +57,10 @@ export default async function VerifyPage({ searchParams }: {
       <div className="flex flex-wrap justify-center gap-3">
         {ok && orderId ? <Link href={`/dashboard/orders/${orderId}`} className="btn-primary">Track my order</Link>
           : ok ? <Link href="/dashboard/new-order" className="btn-primary">Place an order</Link>
-          : <Link href="/dashboard/funds" className="btn-primary">Back to add funds</Link>}
+          : <>
+              <Link href={`/dashboard/funds/verify?reference=${encodeURIComponent(ref)}`} className="btn-primary">Check again</Link>
+              <Link href="/dashboard/funds" className="btn-ghost">Payment recovery</Link>
+            </>}
         <Link href="/dashboard/transactions" className="btn-ghost">View transactions</Link>
       </div>
     </div>

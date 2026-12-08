@@ -88,9 +88,12 @@ CREATE TABLE IF NOT EXISTS payments (
   pending_link       TEXT,
   pending_qty        INTEGER,
   pending_order_id   INTEGER,
-  pending_error      TEXT
+  pending_error      TEXT,
+  last_checked_at    TIMESTAMPTZ,            -- payment recovery: last time we asked the gateway
+  check_count        INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS payments_user_idx ON payments(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS payments_pending_idx ON payments(status, created_at) WHERE status = 'pending';
 
 CREATE TABLE IF NOT EXISTS tickets (
   id         SERIAL PRIMARY KEY,

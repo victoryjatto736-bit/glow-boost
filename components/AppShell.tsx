@@ -21,7 +21,8 @@ export default function AppShell({
   const sidebar = (
     <div className="flex h-full flex-col gap-8 px-4 py-6">
       <Link href="/" className="flex items-center gap-2.5 px-2 text-white">
-        <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-rose"><Icon name="sparkle" size={22} /></span>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/brand/mark.png" alt="" width={40} height={40} className="h-10 w-10" />
         <span className="font-display text-xl font-extrabold tracking-tight">{siteName}</span>
         {badge && <span className="rounded-full bg-rose px-2.5 py-1 text-[11px] font-bold">{badge}</span>}
       </Link>
