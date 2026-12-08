@@ -5,6 +5,7 @@ import { enabledServices } from '@/lib/services';
 import SiteHeader from '@/components/home/SiteHeader';
 import ServicesBrowser from '@/components/services/ServicesBrowser';
 import Icon from '@/components/Icon';
+import PageSteps from '@/components/guide/PageSteps';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Services & prices' };
@@ -35,6 +36,12 @@ export default async function PublicServices({ searchParams }: { searchParams: {
         </div>
       </section>
       <main className="mx-auto max-w-6xl px-5 pb-24">
+        {services.length > 0 && (
+          <div className="mb-5">
+            <PageSteps title="How to order"
+              steps={['Pick a platform or search for a service', 'Tap Order next to the one you want', 'Paste your link and choose how many', 'Create a free account and pay — it starts automatically']} />
+          </div>
+        )}
         {services.length > 0 ? (
           <ServicesBrowser services={services} initialPlatform={searchParams.platform} />
         ) : (

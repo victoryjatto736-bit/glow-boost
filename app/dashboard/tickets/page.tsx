@@ -4,6 +4,7 @@ import { sql } from '@/lib/db';
 import { timeAgo } from '@/lib/format';
 import StatusBadge from '@/components/StatusBadge';
 import NewTicketForm from './NewTicketForm';
+import PageSteps from '@/components/guide/PageSteps';
 
 export const metadata = { title: 'Support' };
 
@@ -16,8 +17,10 @@ export default async function TicketsPage({ searchParams }: { searchParams: { or
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="page-title">Support</h1>
-        <p className="mt-1 text-muted">Open a ticket and we’ll reply right here.</p>
+        <p className="mt-1 text-muted">Open a ticket and we’ll reply right here. For quick questions you can also tap the WhatsApp button.</p>
       </div>
+      <PageSteps title="Getting help"
+        steps={['Choose what the problem is', 'Add the order number if it’s about an order', 'Describe what happened and send', 'Check back here for our reply']} />
       <div className="grid gap-6 xl:grid-cols-[1fr_1.2fr]">
         <NewTicketForm orderId={searchParams.order || ''} />
         <section className="card overflow-hidden">

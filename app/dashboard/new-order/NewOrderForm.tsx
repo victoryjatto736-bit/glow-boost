@@ -2,17 +2,11 @@
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import Icon from '@/components/Icon';
+import Step from '@/components/guide/Step';
+import LinkHelp, { linkExample } from '@/components/guide/LinkHelp';
 import type { Svc } from '@/lib/services';
 
 const fmt = (n: number) => '₦' + n.toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const LINK_HINTS: Record<string, string> = {
-  Instagram: 'https://instagram.com/username or a post link',
-  TikTok: 'https://tiktok.com/@username or a video link',
-  X: 'https://x.com/username or a post link',
-  YouTube: 'https://youtube.com/@channel or a video link',
-  Facebook: 'https://facebook.com/page or a post link',
-  Telegram: 'https://t.me/channel',
-};
 
 export default function NewOrderForm({ services, balance, initialService, initialQty }: {
   services: Svc[]; balance: number; initialService?: number; initialQty?: number;
@@ -68,62 +62,64 @@ export default function NewOrderForm({ services, balance, initialService, initia
   return (
     <div className="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
       {/* Goes to the checkout page to review and pay */}
-      <form action="/checkout" method="get" className="card flex flex-col gap-5 p-6">
+      <form action="/checkout" method="get" className="card flex flex-col gap-7 p-5 sm:p-6">
 
-        <div className="relative">
-          <Icon name="search" size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sub" />
-          <input className="input pl-11" type="search" value={search} onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search all services by name or ID" aria-label="Search services" />
-        </div>
-
-        {!searching && (
-          <>
+        <Step n={1} title="Choose a platform" hint="Where do you want to grow? Or search below if you know the service.">
+          <div className="relative">
+            <Icon name="search" size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sub" />
+            <input className="input pl-11" type="search" value={search} onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search e.g. “instagram followers”" aria-label="Search services" />
+          </div>
+          {!searching && (
             <div role="group" aria-label="Platform" className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
               {platforms.map((p) => (
-                <button key={p} type="button" onClick={() => choosePlatform(p)}
+                <button key={p} type="button" onClick={() => choosePlatform(p)} aria-pressed={p === platform}
                   className={`${p === platform ? 'chip-on' : 'chip-off'} whitespace-nowrap`}>{p}</button>
               ))}
             </div>
-            <label className="label">
-              Category
-              <select className="input" value={category} onChange={(e) => chooseCategory(e.target.value)}>
-                {categories.map((c) => <option key={c} value={c}>{c}</option>)}
-              </select>
-            </label>
-          </>
+          )}
+          {!searching && <span className="text-xs text-sub">Swipe the buttons sideways to see more platforms →</span>}
+        </Step>
+
+        {!searching && (
+          <Step n={2} title="Choose what you want" hint="Followers, likes, views, comments… pick the type." htmlFor="category">
+            <select id="category" className="input" value={category} onChange={(e) => chooseCategory(e.target.value)}>
+              {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </Step>
         )}
 
-        <label className="label">
-          Service {searching && <span className="font-medium text-sub">({list.length} found)</span>}
-          <select className="input" name="service" value={svc?.id ?? ''} onChange={(e) => chooseService(Number(e.target.value))} required>
+        <Step n={searching ? 2 : 3} title="Pick a service" htmlFor="service"
+          hint={searching ? `${list.length} found. Each one shows its price per 1,000.` : 'Each option shows its price per 1,000. Check the details below before you continue.'}>
+          <select id="service" className="input" name="service" value={svc?.id ?? ''} onChange={(e) => chooseService(Number(e.target.value))} required>
             {list.length === 0 && <option value="">No services match</option>}
             {list.map((s) => (
-              <option key={s.id} value={s.id}>#{s.id} · {s.name} — {fmt(s.price)}/1k</option>
+              <option key={s.id} value={s.id}>{s.name} — {fmt(s.price)}/1k</option>
             ))}
           </select>
-        </label>
+          {svc && (
+            <div className="grid grid-cols-2 gap-3 rounded-2xl bg-soft p-4 text-sm sm:grid-cols-4">
+              {[
+                ['Price per 1,000', fmt(svc.price)],
+                ['Minimum', svc.min_qty.toLocaleString()],
+                ['Maximum', svc.max_qty.toLocaleString()],
+                ['Refill', svc.refill ? 'Yes ✓' : 'No'],
+              ].map(([k, v]) => (
+                <div key={k} className="flex flex-col"><span className="font-semibold text-sub">{k}</span><span className="font-bold">{v}</span></div>
+              ))}
+              {svc.description && <p className="col-span-2 whitespace-pre-line leading-relaxed text-muted sm:col-span-4">{svc.description}</p>}
+            </div>
+          )}
+        </Step>
 
-        {svc && (
-          <div className="grid gap-3 rounded-2xl bg-soft p-4 text-sm sm:grid-cols-4">
-            {[
-              ['Price / 1k', fmt(svc.price)],
-              ['Min', svc.min_qty.toLocaleString()],
-              ['Max', svc.max_qty.toLocaleString()],
-              ['Refill', svc.refill ? 'Yes' : 'No'],
-            ].map(([k, v]) => (
-              <div key={k} className="flex flex-col"><span className="font-semibold text-sub">{k}</span><span className="font-bold">{v}</span></div>
-            ))}
-            {svc.description && <p className="whitespace-pre-line leading-relaxed text-muted sm:col-span-4">{svc.description}</p>}
-          </div>
-        )}
+        <Step n={searching ? 3 : 4} title="Paste your link" htmlFor="link"
+          hint="Copy the link from the app and paste it here. Never your password.">
+          <input id="link" className="input" name="link" required placeholder={linkExample(svc?.platform)} autoComplete="off" />
+          <LinkHelp platform={svc?.platform} serviceName={svc?.name} />
+        </Step>
 
-        <label className="label">
-          Link
-          <input className="input" name="link" required placeholder={LINK_HINTS[svc?.platform || ''] || 'Paste the profile or post link'} autoComplete="off" />
-        </label>
-
-        <div className="label">
-          <label htmlFor="quantity">Quantity</label>
+        <Step n={searching ? 4 : 5} title="How many?" htmlFor="quantity"
+          hint={svc ? `Between ${svc.min_qty.toLocaleString()} and ${svc.max_qty.toLocaleString()}. Tap a number or type your own.` : undefined}>
           <input id="quantity" className="input" type="number" name="qty" inputMode="numeric" required
             min={svc?.min_qty} max={svc?.max_qty} value={qty} onChange={(e) => setQty(Math.max(0, Number(e.target.value) || 0))} />
           <div className="flex flex-wrap gap-2">
@@ -132,24 +128,28 @@ export default function NewOrderForm({ services, balance, initialService, initia
             ))}
           </div>
           {svc && !qtyOk && <span className="text-sm font-bold text-[#A3123F]">Must be between {svc.min_qty.toLocaleString()} and {svc.max_qty.toLocaleString()}.</span>}
-        </div>
+        </Step>
 
-        <button type="submit" disabled={!svc || !qtyOk} className="btn-primary py-4 text-base">
-          Continue to checkout · {fmt(charge)} <Icon name="arrow" size={18} />
-        </button>
+        <Step n={searching ? 5 : 6} title="Go to checkout" hint="You’ll see the total and pay from your wallet — or pay the difference by card or transfer.">
+          <button type="submit" disabled={!svc || !qtyOk} className="btn-primary py-4 text-base">
+            Continue to checkout · {fmt(charge)} <Icon name="arrow" size={18} />
+          </button>
+        </Step>
       </form>
 
       <aside className="flex flex-col gap-4">
         <div className="rounded-3xl bg-ink p-6 text-white">
           <span className="text-sm font-semibold text-mist">Order summary</span>
           <dl className="mt-4 flex flex-col gap-3 text-sm">
-            <div className="flex justify-between gap-4"><dt className="text-mist">Service</dt><dd className="text-right font-semibold">{svc?.name || '—'}</dd></div>
+            <div className="flex justify-between gap-4"><dt className="text-mist">Service</dt><dd className="min-w-0 text-right font-semibold">{svc?.name || '—'}</dd></div>
             <div className="flex justify-between"><dt className="text-mist">Quantity</dt><dd className="font-semibold">{qty.toLocaleString()}</dd></div>
             <div className="flex justify-between"><dt className="text-mist">Wallet</dt><dd className="font-semibold">{fmt(balance)}</dd></div>
             <div className="flex justify-between border-t border-plum pt-3 text-base"><dt className="font-bold">Charge</dt><dd className="font-display text-2xl font-extrabold">{fmt(charge)}</dd></div>
           </dl>
           {short && (
-            <Link href="/dashboard/funds" className="btn-primary mt-5 w-full">Top up {fmt(charge - balance)} more</Link>
+            <p className="mt-4 rounded-2xl bg-plum p-3 text-sm text-mist">
+              Your wallet is short by <strong className="text-white">{fmt(charge - balance)}</strong> — no problem, you can pay the difference at checkout.
+            </p>
           )}
         </div>
         <div className="card flex flex-col gap-3 p-6 text-sm leading-relaxed text-muted">

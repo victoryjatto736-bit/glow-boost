@@ -7,6 +7,7 @@ import StatCard from '@/components/StatCard';
 import BarChart from '@/components/BarChart';
 import StatusBadge from '@/components/StatusBadge';
 import Icon from '@/components/Icon';
+import GettingStarted from '@/components/guide/GettingStarted';
 
 export const metadata = { title: 'Overview' };
 
@@ -64,6 +65,8 @@ export default async function Overview({ searchParams }: { searchParams: { welco
           </div>
         </div>
       </section>
+
+      <GettingStarted funded={user.balance > 0} ordered={total > 0} completed={num(c.completed) > 0 || num(c.partial) > 0} />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Wallet balance" value={naira(user.balance)} icon="wallet" tone="ink" hint="Available to spend" />

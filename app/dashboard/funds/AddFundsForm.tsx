@@ -5,6 +5,7 @@ import { startPaymentAction } from '../actions';
 import SubmitButton from '@/components/SubmitButton';
 import FormMessage from '@/components/FormMessage';
 import Icon from '@/components/Icon';
+import Step from '@/components/guide/Step';
 
 const QUICK = [1000, 2000, 5000, 10000, 20000, 50000];
 
@@ -21,25 +22,23 @@ export default function AddFundsForm({ gateways, minDeposit }: {
   }
 
   return (
-    <form action={action} className="card flex flex-col gap-6 p-6">
+    <form action={action} className="card flex flex-col gap-7 p-5 sm:p-6">
       <FormMessage state={state} />
-      <label className="label">
-        Amount (₦)
-        <input className="input font-display text-3xl font-extrabold" type="number" name="amount" inputMode="decimal"
+      <Step n={1} title="Enter an amount" htmlFor="amount" hint={`Minimum ₦${minDeposit.toLocaleString('en-NG')}. Tap a number or type your own.`}>
+        <input id="amount" className="input font-display text-3xl font-extrabold" type="number" name="amount" inputMode="decimal"
           min={minDeposit} step="50" required value={amount} onChange={(e) => setAmount(Math.max(0, Number(e.target.value) || 0))} />
-        <span className="font-medium text-sub">Minimum ₦{minDeposit.toLocaleString('en-NG')}</span>
-      </label>
-      <div role="group" aria-label="Quick amounts" className="flex flex-wrap gap-2">
-        {QUICK.map((q) => (
-          <button key={q} type="button" onClick={() => setAmount(q)} className={amount === q ? 'chip-on' : 'chip-off'}>
-            ₦{q.toLocaleString('en-NG')}
-          </button>
-        ))}
-      </div>
+        <div role="group" aria-label="Quick amounts" className="flex flex-wrap gap-2">
+          {QUICK.map((q) => (
+            <button key={q} type="button" onClick={() => setAmount(q)} className={amount === q ? 'chip-on' : 'chip-off'}>
+              ₦{q.toLocaleString('en-NG')}
+            </button>
+          ))}
+        </div>
+      </Step>
 
-      <fieldset className="flex flex-col gap-3">
-        <legend className="mb-3 text-sm font-bold text-muted">Pay with</legend>
-        <div className="grid gap-3 sm:grid-cols-2">
+      <Step n={2} title="Choose how to pay" hint="Both accept card, bank transfer and USSD.">
+        <fieldset className="grid gap-3 sm:grid-cols-2">
+          <legend className="sr-only">Payment method</legend>
           {gateways.map((g) => (
             <label key={g.id} className={`flex cursor-pointer items-center justify-between gap-3 rounded-2xl border-2 p-4 transition ${
               gateway === g.id ? 'border-rose bg-soft' : 'border-field bg-white hover:border-rose/50'}`}>
@@ -51,18 +50,20 @@ export default function AddFundsForm({ gateways, minDeposit }: {
                 className="h-5 w-5 accent-rose" />
             </label>
           ))}
+        </fieldset>
+      </Step>
+
+      <Step n={3} title="Pay securely" hint={`You’ll go to ${gwName}’s page to pay, then come back here automatically.`}>
+        <div className="flex flex-col gap-2 rounded-2xl bg-soft p-4 text-sm">
+          <div className="flex justify-between"><span className="text-muted">Amount</span><span className="font-bold">₦{amount.toLocaleString('en-NG')}</span></div>
+          <div className="flex justify-between border-t border-field pt-2"><span className="font-bold">Added to your wallet</span><span className="font-extrabold text-rose-deep">₦{amount.toLocaleString('en-NG')}</span></div>
         </div>
-      </fieldset>
+        <SubmitButton className="btn-primary py-4 text-base" pendingText={`Opening ${gwName}…`}>
+          <Icon name="shield" size={18} />Pay ₦{amount.toLocaleString('en-NG')} with {gwName}
+        </SubmitButton>
+      </Step>
 
-      <div className="flex flex-col gap-2 rounded-2xl bg-soft p-4 text-sm">
-        <div className="flex justify-between"><span className="text-muted">Amount</span><span className="font-bold">₦{amount.toLocaleString('en-NG')}</span></div>
-        <div className="flex justify-between border-t border-field pt-2"><span className="font-bold">Wallet credit</span><span className="font-extrabold text-rose-deep">₦{amount.toLocaleString('en-NG')}</span></div>
-      </div>
-
-      <SubmitButton className="btn-primary py-4 text-base" pendingText={`Opening ${gwName}…`}>
-        <Icon name="shield" size={18} />Pay ₦{amount.toLocaleString('en-NG')} with {gwName}
-      </SubmitButton>
-      <p className="text-center text-xs text-sub">You’ll be taken to {gwName}’s secure page and brought back here after paying.</p>
+      <Step n={4} title="Your wallet is credited" hint={<>Usually instantly. If it doesn’t show after a few minutes, use <strong className="text-ink">“Paid but not credited?”</strong> on this page.</>} />
     </form>
   );
 }

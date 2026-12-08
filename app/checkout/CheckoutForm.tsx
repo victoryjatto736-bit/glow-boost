@@ -5,6 +5,8 @@ import { useFormState, useFormStatus } from 'react-dom';
 import { checkoutAction } from './actions';
 import FormMessage from '@/components/FormMessage';
 import Icon from '@/components/Icon';
+import Step from '@/components/guide/Step';
+import LinkHelp, { linkExample } from '@/components/guide/LinkHelp';
 
 type Service = {
   id: number; name: string; platform: string; category: string; description: string | null;
@@ -44,7 +46,8 @@ export default function CheckoutForm({ service, initialQty, initialLink, user, g
       <input type="hidden" name="service" value={service.id} />
 
       <section className="flex flex-col gap-6">
-        <div className="card flex flex-col gap-4 p-6">
+        <div className="card flex flex-col gap-4 p-5 sm:p-6">
+          <Step n={1} title="Check your service" hint="Make sure this is what you want. Tap Change to pick another." />
           <div className="flex items-start justify-between gap-4">
             <div>
               <span className="text-xs font-bold uppercase tracking-wider text-rose">{service.platform} · {service.category}</span>
@@ -60,16 +63,14 @@ export default function CheckoutForm({ service, initialQty, initialLink, user, g
           {service.description && <p className="whitespace-pre-line text-sm leading-relaxed text-muted">{service.description}</p>}
         </div>
 
-        <div className="card flex flex-col gap-5 p-6">
-          <h2 className="text-lg font-bold">Order details</h2>
-          <label className="label">
-            Link
-            <input className="input" name="link" required value={link} onChange={(e) => setLink(e.target.value)}
-              placeholder="Paste the profile or post link" autoComplete="off" />
-            <span className="font-medium text-sub">Make sure the account or post is public. Never share your password.</span>
-          </label>
-          <div className="label">
-            <label htmlFor="quantity">Quantity</label>
+        <div className="card flex flex-col gap-7 p-5 sm:p-6">
+          <Step n={2} title="Paste your link" htmlFor="link" hint="The account or post must be public. Never share your password.">
+            <input id="link" className="input" name="link" required value={link} onChange={(e) => setLink(e.target.value)}
+              placeholder={linkExample(service.platform)} autoComplete="off" />
+            <LinkHelp platform={service.platform} serviceName={service.name} />
+          </Step>
+          <Step n={3} title="Choose how many" htmlFor="quantity" hint={`Between ${service.min_qty.toLocaleString()} and ${service.max_qty.toLocaleString()}. Use − / + or tap a number.`}>
+          <div className="flex flex-col gap-2">
             <div className="flex items-stretch gap-2">
               <button type="button" aria-label="Less" onClick={() => setQty((q) => Math.max(service.min_qty, q - 100))}
                 className="btn-ghost w-12 flex-none px-0 text-xl">−</button>
@@ -85,6 +86,7 @@ export default function CheckoutForm({ service, initialQty, initialLink, user, g
             </div>
             {!qtyOk && <span className="text-sm font-bold text-[#A3123F]">Choose between {service.min_qty.toLocaleString()} and {service.max_qty.toLocaleString()}.</span>}
           </div>
+          </Step>
         </div>
       </section>
 
@@ -103,6 +105,8 @@ export default function CheckoutForm({ service, initialQty, initialLink, user, g
         </div>
 
         <div className="card flex flex-col gap-3 p-5">
+          <Step n={4} title={!user ? 'Log in to pay' : enough ? 'Confirm and pay' : 'Pay the difference'}
+            hint={!user ? 'Create a free account or log in — your order is kept.' : enough ? 'The money comes from your wallet and your order starts right away.' : 'Pay by card, transfer or USSD. Your order is placed automatically after payment.'} />
           <FormMessage state={state} />
           {!user ? (
             <>

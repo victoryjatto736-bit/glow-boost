@@ -6,6 +6,7 @@ import { naira, int, dateTime } from '@/lib/format';
 import StatusBadge from '@/components/StatusBadge';
 import Pagination from '@/components/Pagination';
 import Icon from '@/components/Icon';
+import StatusGuide from '@/components/guide/StatusGuide';
 import { refillAction } from '../actions';
 
 export const metadata = { title: 'My orders' };
@@ -67,6 +68,8 @@ export default async function OrdersPage({ searchParams }: { searchParams: { tab
         </div>
         <Link href="/dashboard/new-order" className="btn-primary"><Icon name="plus" size={18} />New order</Link>
       </div>
+
+      <StatusGuide />
 
       {msg && (
         <p role="status" className={`rounded-2xl px-4 py-3 text-sm font-semibold ${msg[0] ? 'bg-[#E7F6EE] text-[#1E6B45]' : 'bg-[#FFE1E8] text-[#A3123F]'}`}>{msg[1]}</p>
