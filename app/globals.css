@@ -3,6 +3,7 @@
 @tailwind utilities;
 
 @layer base {
+  :root { --font-display: 'Bricolage Grotesque'; --font-body: 'Plus Jakarta Sans'; }
   html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
   /* Never let anything make the page wider than the phone. `clip` (unlike `hidden`)
      doesn't turn html/body into scroll containers, so sticky headers keep working. */
