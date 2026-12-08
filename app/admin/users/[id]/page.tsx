@@ -7,7 +7,7 @@ import StatusBadge from '@/components/StatusBadge';
 import StatCard from '@/components/StatCard';
 import ActionForm from '@/components/ActionForm';
 import SubmitButton from '@/components/SubmitButton';
-import { adjustBalanceAction, userStatusAction } from '../../actions';
+import { adjustBalanceAction, userStatusAction, resetPasswordAction } from '../../actions';
 
 export default async function AdminUser({ params }: { params: { id: string } }) {
   const admin = await requireAdmin();
@@ -78,6 +78,17 @@ export default async function AdminUser({ params }: { params: { id: string } }) 
             </div>
           )}
           <p className="text-sm text-sub">Suspended customers can’t log in or use the API. Their balance is kept.</p>
+          {!self && (
+            <div className="flex flex-col gap-3 border-t border-line pt-4">
+              <h3 className="font-bold">Reset password</h3>
+              <p className="text-sm text-muted">For customers who forgot their password. Leave the box empty to create one automatically, then send it to them on WhatsApp.</p>
+              <ActionForm action={resetPasswordAction} className="flex flex-col gap-3">
+                <input type="hidden" name="user" value={u.id} />
+                <input className="input" name="password" autoComplete="off" placeholder="New password (optional, 8+ characters)" />
+                <SubmitButton className="btn-dark self-start" pendingText="Resetting…">Reset password</SubmitButton>
+              </ActionForm>
+            </div>
+          )}
         </section>
       </div>
 

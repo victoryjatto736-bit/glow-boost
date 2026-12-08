@@ -1,5 +1,7 @@
 'use server';
 import { redirect } from 'next/navigation';
+import bcrypt from 'bcryptjs';
+import { randomInt } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { sql, num } from '@/lib/db';
 import { requireAdmin } from '@/lib/auth';
@@ -169,6 +171,25 @@ export async function userStatusAction(fd: FormData) {
   if (op === 'remove_admin') await sql`UPDATE users SET role = 'user' WHERE id = ${id}`;
   await log(admin.id, `user_${op}`, `#${id}`);
   revalidatePath(`/admin/users/${id}`);
+}
+
+export async function resetPasswordAction(_: FormState, fd: FormData): Promise<FormState> {
+  const admin = await requireAdmin();
+  const id = Number(fd.get('user'));
+  if (id === admin.id) return { error: 'Change your own password from Account settings.' };
+  let password = String(fd.get('password') || '').trim();
+  if (!password) {
+    // Easy to read out over WhatsApp: no 0/O or 1/l/I.
+    const chars = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    password = 'Elma' + Array.from({ length: 6 }, () => chars[randomInt(chars.length)]).join('');
+  }
+  if (password.length < 8) return { error: 'The new password must be at least 8 characters.' };
+  const u = (await sql`SELECT email FROM users WHERE id = ${id}`)[0];
+  if (!u) return { error: 'Customer not found.' };
+  const hash = await bcrypt.hash(password, 11);
+  await sql`UPDATE users SET password_hash = ${hash} WHERE id = ${id}`;
+  await log(admin.id, 'password_reset', `user #${id}`);
+  return { message: `New password for ${u.email}: ${password} — send it to the customer. They can change it in Account after logging in.` };
 }
 
 /* ---------- Tickets ---------- */
