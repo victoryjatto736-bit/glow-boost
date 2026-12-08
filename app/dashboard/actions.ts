@@ -74,8 +74,8 @@ export async function startPaymentAction(_: FormState, fd: FormData): Promise<Fo
   if (amount > 5_000_000) return { error: 'That amount is too large for one payment.' };
   let url: string;
   try {
-    if (gateway === 'paystack' && s.paystack_enabled) url = await paystackInit(user, amount);
-    else if (gateway === 'flutterwave' && s.flutterwave_enabled) url = await flutterwaveInit(user, amount);
+    if (gateway === 'paystack' && s.paystack_live) url = await paystackInit(user, amount);
+    else if (gateway === 'flutterwave' && s.flutterwave_live) url = await flutterwaveInit(user, amount);
     else return { error: 'Choose a payment method.' };
   } catch (e: any) {
     return { error: e?.message || 'Could not start the payment. Please try again.' };

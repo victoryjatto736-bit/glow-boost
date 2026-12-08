@@ -29,8 +29,8 @@ export default async function FundsPage({ searchParams }: { searchParams: { rech
 
   const payments = await sql`SELECT * FROM payments WHERE user_id = ${user.id} ORDER BY id DESC LIMIT 10`;
   const gateways = [
-    s.paystack_enabled && { id: 'paystack', name: 'Paystack', note: 'Card, bank transfer, USSD' },
-    s.flutterwave_enabled && { id: 'flutterwave', name: 'Flutterwave', note: 'Card, bank transfer, USSD' },
+    s.paystack_live && { id: 'paystack', name: 'Paystack', note: 'Card, bank transfer, USSD' },
+    s.flutterwave_live && { id: 'flutterwave', name: 'Flutterwave', note: 'Card, bank transfer, USSD' },
   ].filter(Boolean) as { id: string; name: string; note: string }[];
   const msg = searchParams.recheck ? RECHECK_MSG[searchParams.recheck] : null;
 

@@ -47,8 +47,8 @@ export async function checkoutAction(_: FormState, fd: FormData): Promise<FormSt
 
   let url: string;
   try {
-    if (mode === 'paystack' && s.paystack_enabled) url = await paystackInit(user, amount, pending);
-    else if (mode === 'flutterwave' && s.flutterwave_enabled) url = await flutterwaveInit(user, amount, pending);
+    if (mode === 'paystack' && s.paystack_live) url = await paystackInit(user, amount, pending);
+    else if (mode === 'flutterwave' && s.flutterwave_live) url = await flutterwaveInit(user, amount, pending);
     else return { error: 'Choose a payment method.' };
   } catch (e: any) {
     return { error: e?.message || 'Could not start the payment. Please try again.' };

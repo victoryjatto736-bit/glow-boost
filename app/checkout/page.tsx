@@ -17,8 +17,8 @@ export default async function CheckoutPage({ searchParams }: { searchParams: { s
     FROM services WHERE id = ${id} AND enabled = true`)[0] : null;
 
   const gateways = [
-    s.paystack_enabled && { id: 'paystack', name: 'Paystack' },
-    s.flutterwave_enabled && { id: 'flutterwave', name: 'Flutterwave' },
+    s.paystack_live && { id: 'paystack', name: 'Paystack' },
+    s.flutterwave_live && { id: 'flutterwave', name: 'Flutterwave' },
   ].filter(Boolean) as { id: string; name: string }[];
 
   return (

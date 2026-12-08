@@ -9,6 +9,8 @@ export type Settings = {
   min_deposit: number;
   paystack_enabled: boolean;
   flutterwave_enabled: boolean;
+  paystack_live: boolean;
+  flutterwave_live: boolean;
   announcement: string;
   support_contact: string;
   whatsapp: string;
@@ -32,6 +34,9 @@ export async function getSettings(): Promise<Settings> {
     min_deposit: Number(m.min_deposit ?? 500),
     paystack_enabled: (m.paystack_enabled ?? 'true') === 'true',
     flutterwave_enabled: (m.flutterwave_enabled ?? 'true') === 'true',
+    // A gateway is only offered to customers when it is switched on AND its secret key is set in Vercel.
+    paystack_live: (m.paystack_enabled ?? 'true') === 'true' && !!process.env.PAYSTACK_SECRET_KEY,
+    flutterwave_live: (m.flutterwave_enabled ?? 'true') === 'true' && !!process.env.FLUTTERWAVE_SECRET_KEY,
     announcement: m.announcement || '',
     support_contact: m.support_contact || '',
     whatsapp: (m.whatsapp ?? '2349135059528').replace(/\D/g, ''),
