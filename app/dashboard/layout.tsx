@@ -13,6 +13,7 @@ const NAV: NavItem[] = [
   { href: '/dashboard/services', label: 'Services', icon: 'grid' },
   { href: '/dashboard/funds', label: 'Add funds', icon: 'wallet' },
   { href: '/dashboard/transactions', label: 'Transactions', icon: 'receipt' },
+  { href: '/dashboard/referrals', label: 'Refer & earn', icon: 'heart' },
   { href: '/dashboard/tickets', label: 'Support', icon: 'chat' },
   { href: '/dashboard/api', label: 'API', icon: 'code' },
   { href: '/dashboard/settings', label: 'Account', icon: 'user' },

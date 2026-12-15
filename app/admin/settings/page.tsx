@@ -36,10 +36,16 @@ export default async function AdminSettings() {
           <label className="label">API key <span className="font-medium text-sub">{s.provider_key ? '(saved — leave blank to keep it)' : '(not set)'}</span>
             <input className="input" name="provider_key" type="password" autoComplete="off" placeholder={s.provider_key ? '••••••••••••' : 'Paste your provider API key'} />
           </label>
+          <label className="label">Warn me when the provider balance is below (₦) <span className="font-medium text-sub">(0 turns the alert off)</span>
+            <input className="input" name="provider_alert_below" type="number" step="100" min="0" defaultValue={s.provider_alert_below} />
+          </label>
         </section>
 
         <section className="card flex flex-col gap-4 p-6">
           <h2 className="text-lg font-bold">Pricing</h2>
+          <label className="label">Referral bonus (% of each top-up paid to the person who invited them) <span className="font-medium text-sub">(0 turns referrals off)</span>
+            <input className="input" name="referral_percent" type="number" step="0.5" min="0" max="50" defaultValue={s.referral_percent} />
+          </label>
           <label className="label">Flat markup (₦ added per 1,000)<input className="input" name="markup_flat" type="number" step="1" min="0" defaultValue={s.markup_flat} /></label>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="label">Extra markup (%) <span className="font-medium text-sub">(optional)</span><input className="input" name="markup_percent" type="number" step="0.1" min="0" defaultValue={s.markup_percent} /></label>

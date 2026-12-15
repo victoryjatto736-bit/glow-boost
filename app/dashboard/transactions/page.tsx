@@ -6,9 +6,9 @@ import Pagination from '@/components/Pagination';
 
 export const metadata = { title: 'Transactions' };
 
-const TYPES = [['all', 'All'], ['deposit', 'Deposits'], ['order', 'Orders'], ['refund', 'Refunds']] as const;
+const TYPES = [['all', 'All'], ['deposit', 'Deposits'], ['order', 'Orders'], ['refund', 'Refunds'], ['referral', 'Referral bonus']] as const;
 const LABEL: Record<string, string> = {
-  deposit: 'Deposit', order: 'Order', refund: 'Refund', admin_credit: 'Credit', admin_debit: 'Adjustment',
+  deposit: 'Deposit', order: 'Order', refund: 'Refund', admin_credit: 'Credit', admin_debit: 'Adjustment', referral: 'Referral bonus',
 };
 const PER = 25;
 

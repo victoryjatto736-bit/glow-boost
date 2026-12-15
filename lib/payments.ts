@@ -1,4 +1,5 @@
 import 'server-only';
+import { getSettings } from './settings';
 import crypto from 'node:crypto';
 import { sql, num } from './db';
 import { credit, placeOrder } from './wallet';
@@ -88,6 +89,20 @@ export async function flutterwaveVerify(transactionId: string, expectedRef?: str
  * Credit the wallet exactly once. The UPDATE ... WHERE status='pending' makes
  * webhook + redirect racing each other safe: only one of them wins.
  */
+/** Give the person who invited this customer a % of their top-up (once per payment). */
+async function payReferralBonus(userId: number, amount: number, reference: string) {
+  const s = await getSettings();
+  if (!(s.referral_percent > 0)) return;
+  const u = (await sql`SELECT username, referred_by FROM users WHERE id = ${userId}`)[0];
+  if (!u?.referred_by) return;
+  const bonus = Math.round(amount * s.referral_percent) / 100;
+  if (bonus < 0.01) return;
+  const ref = `ref:${reference}`;
+  const done = await sql`SELECT 1 FROM transactions WHERE reference = ${ref} LIMIT 1`;
+  if (done[0]) return;
+  await credit(u.referred_by, bonus, 'referral', `Referral bonus · @${u.username} topped up`, ref);
+}
+
 export async function completePayment(reference: string, paidAmount: number, gatewayRef: string) {
   const p = (await sql`SELECT * FROM payments WHERE reference = ${reference}`)[0];
   if (!p) return false;
@@ -102,6 +117,7 @@ export async function completePayment(reference: string, paidAmount: number, gat
   if (!won[0]) return true;
   const gw = p.gateway === 'paystack' ? 'Paystack' : 'Flutterwave';
   await credit(p.user_id, num(p.amount), 'deposit', `Wallet top-up · ${gw}`, reference);
+  await payReferralBonus(p.user_id, num(p.amount), reference).catch(() => {});
 
   // Checkout payment: place the order now. This branch runs once, for the request that won the update above.
   if (p.pending_service_id && p.pending_link && p.pending_qty) {

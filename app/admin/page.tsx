@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { sql, num } from '@/lib/db';
-import { provider } from '@/lib/provider';
+import { providerBalance } from '@/lib/providerBalance';
 import { retryQueuedOrders } from '@/lib/wallet';
 import { naira, nairaShort, int, timeAgo } from '@/lib/format';
 import StatCard from '@/components/StatCard';
@@ -37,7 +37,7 @@ export default async function AdminOverview() {
     sql`SELECT o.id, o.service_name, o.charge, o.status, o.created_at, u.username
         FROM orders o JOIN users u ON u.id = o.user_id ORDER BY o.id DESC LIMIT 8`,
     sql`SELECT count(*) AS n FROM orders WHERE provider_order_id IS NULL AND status = 'pending'`,
-    provider.balance().catch(() => null),
+    providerBalance(60).catch(() => null),
   ]);
   const t = today[0];
   const T = totals[0];
@@ -90,7 +90,7 @@ export default async function AdminOverview() {
             ))}
           </dl>
           <div className={`rounded-2xl p-4 text-sm font-semibold ${providerBal ? 'bg-[#E7F6EE] text-[#1E6B45]' : 'bg-[#FFE1E8] text-[#A3123F]'}`}>
-            {providerBal ? <>Provider balance: <strong>{providerBal.balance} {providerBal.currency}</strong></> : <>Provider not reachable. <Link href="/admin/settings" className="underline">Check API settings</Link></>}
+            {providerBal ? <>BlaqViral balance: <strong>{naira(providerBal.balance)}</strong></> : <>Provider not reachable. <Link href="/admin/settings" className="underline">Check API settings</Link></>}
           </div>
         </section>
       </div>

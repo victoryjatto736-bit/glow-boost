@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS users (
   balance       NUMERIC(14,2) NOT NULL DEFAULT 0 CHECK (balance >= 0),
   total_spent   NUMERIC(14,2) NOT NULL DEFAULT 0,
   api_key       TEXT UNIQUE,
+  referred_by   INTEGER REFERENCES users(id) ON DELETE SET NULL,
   last_login_at TIMESTAMPTZ,
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -64,7 +65,7 @@ CREATE INDEX IF NOT EXISTS orders_status_idx ON orders(status);
 CREATE TABLE IF NOT EXISTS transactions (
   id            SERIAL PRIMARY KEY,
   user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  type          TEXT NOT NULL CHECK (type IN ('deposit','order','refund','admin_credit','admin_debit')),
+  type          TEXT NOT NULL CHECK (type IN ('deposit','order','refund','admin_credit','admin_debit','referral')),
   amount        NUMERIC(14,2) NOT NULL,              -- positive = credit, negative = debit
   balance_after NUMERIC(14,2) NOT NULL,
   description   TEXT,

@@ -37,13 +37,20 @@ export async function signupAction(_: FormState, fd: FormData): Promise<FormStat
     return { error: taken[0].email === email ? 'An account with this email already exists.' : 'That username is taken.' };
   }
 
+  // Who invited them? (?ref=username on the sign-up link, or remembered from an earlier visit)
+  const refCode = String(fd.get('ref') || cookies().get('gb_ref')?.value || '').trim().toLowerCase().replace(/^@/, '');
+  const referrer = refCode && refCode !== username
+    ? (await sql`SELECT id FROM users WHERE username = ${refCode} AND status = 'active' LIMIT 1`)[0]
+    : null;
+
   const hash = await bcrypt.hash(password, 11);
   const role = process.env.ADMIN_EMAIL && email === process.env.ADMIN_EMAIL.toLowerCase() ? 'admin' : 'user';
   const rows = await sql`
-    INSERT INTO users (name, username, email, phone, password_hash, role, api_key, last_login_at)
-    VALUES (${name}, ${username}, ${email}, ${phone || null}, ${hash}, ${role}, ${newApiKey()}, now())
+    INSERT INTO users (name, username, email, phone, password_hash, role, api_key, last_login_at, referred_by)
+    VALUES (${name}, ${username}, ${email}, ${phone || null}, ${hash}, ${role}, ${newApiKey()}, now(), ${referrer?.id ?? null})
     RETURNING id, role`;
   await createSession(rows[0].id, rows[0].role);
+  if (referrer) cookies().set('gb_ref', '', { path: '/', maxAge: 0 });
   if (role !== 'admin') queuePopup('welcome', name);
   redirect(safeNext(fd.get('next')) || (role === 'admin' ? '/admin' : '/dashboard?welcome=1'));
 }

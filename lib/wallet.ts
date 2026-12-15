@@ -2,7 +2,7 @@ import 'server-only';
 import { sql, num } from './db';
 import { provider, mapStatus } from './provider';
 
-type TxType = 'deposit' | 'order' | 'refund' | 'admin_credit' | 'admin_debit';
+type TxType = 'deposit' | 'order' | 'refund' | 'admin_credit' | 'admin_debit' | 'referral';
 
 /** Add money to a wallet and log it. Returns new balance. */
 export async function credit(userId: number, amount: number, type: TxType, description: string, reference?: string) {

@@ -19,13 +19,14 @@ function strength(p: string) {
 const LABELS = ['Too short', 'Weak', 'Okay', 'Good', 'Strong'];
 const COLORS = ['#E8CBD7', '#E46A8E', '#F0A24B', '#4BA37A', '#1E6B45'];
 
-export default function SignupForm({ next }: { next: string }) {
+export default function SignupForm({ next, refCode = '' }: { next: string; refCode?: string }) {
   const [state, action] = useFormState(signupAction, undefined);
   const [pw, setPw] = useState('');
   const s = strength(pw);
   return (
     <form action={action} className="flex flex-col gap-5">
       <input type="hidden" name="next" value={next} />
+      <input type="hidden" name="ref" value={refCode} />
       <FormMessage state={state} />
       <div className="grid gap-5 sm:grid-cols-2">
         <label className="label">

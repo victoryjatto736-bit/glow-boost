@@ -13,6 +13,8 @@ export type Settings = {
   flutterwave_live: boolean;
   announcement: string;
   popup_message: string;
+  referral_percent: number;
+  provider_alert_below: number;
   support_contact: string;
   whatsapp: string;
   provider_url: string;
@@ -40,6 +42,8 @@ export async function getSettings(): Promise<Settings> {
     flutterwave_live: (m.flutterwave_enabled ?? 'true') === 'true' && !!process.env.FLUTTERWAVE_SECRET_KEY,
     announcement: m.announcement || '',
     popup_message: m.popup_message || '',
+    referral_percent: Math.max(0, Number(m.referral_percent ?? 5) || 0),
+    provider_alert_below: Math.max(0, Number(m.provider_alert_below ?? 3000) || 0),
     support_contact: m.support_contact || '',
     whatsapp: (m.whatsapp ?? '2349135059528').replace(/\D/g, ''),
     provider_url: m.provider_url || process.env.PROVIDER_API_URL || '',
