@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import Icon from '@/components/Icon';
+import PlatformBadge from '@/components/PlatformBadge';
 import type { Svc } from '@/lib/services';
 
 const fmt = (n: number) => '₦' + n.toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -11,6 +12,8 @@ export default function ServicesBrowser({ services, initialPlatform }: { service
   const [platform, setPlatform] = useState(initialPlatform && services.some((s) => s.platform === initialPlatform) ? initialPlatform : 'All');
   const [q, setQ] = useState('');
   const [sort, setSort] = useState<'default' | 'cheap' | 'pricey'>('default');
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const SHOW = 6;
 
   const list = services
     .filter((s) => platform === 'All' || s.platform === platform)
@@ -44,15 +47,40 @@ export default function ServicesBrowser({ services, initialPlatform }: { service
 
       {groups.size === 0 && <p className="card p-10 text-center text-muted">No services match your search.</p>}
 
-      {Array.from(groups.entries()).map(([cat, items]) => (
+      {Array.from(groups.entries()).map(([cat, items]) => {
+        const open = expanded[cat] || !!q || items.length <= SHOW;
+        const shown = open ? items : items.slice(0, SHOW);
+        return (
         <section key={cat} className="card overflow-hidden">
-          <h2 className="border-b border-line bg-blush px-5 py-3 text-base font-bold">{cat}</h2>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-sm">
+          <h2 className="flex items-center gap-3 border-b border-line bg-blush px-4 py-3 text-base font-bold sm:px-5">
+            <PlatformBadge platform={items[0].platform} size={30} />
+            <span className="min-w-0 flex-1">{cat}</span>
+            <span className="flex-none rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-sub">{items.length}</span>
+          </h2>
+          {/* Phones: one card per service */}
+          <ul className="flex flex-col md:hidden">
+            {shown.map((s) => (
+              <li key={s.id} className="flex flex-col gap-3 border-t border-line p-4 first:border-t-0">
+                <div className="flex items-start justify-between gap-3">
+                  <span className="min-w-0 font-semibold leading-snug">{s.name}</span>
+                  <span className="flex-none text-right"><span className="block font-extrabold text-rose-deep">{fmt(s.price)}</span><span className="text-xs text-sub">per 1,000</span></span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-sub">
+                  <span className="rounded-full bg-soft px-2.5 py-1">ID {s.id}</span>
+                  <span className="rounded-full bg-soft px-2.5 py-1">{s.min_qty.toLocaleString()} – {s.max_qty.toLocaleString()}</span>
+                  {s.refill && <span className="rounded-full bg-[#E7F6EE] px-2.5 py-1 text-[#1E6B45]">Refill</span>}
+                </div>
+                <Link href={`/checkout?service=${s.id}`} className="btn-primary py-2.5 text-sm">Order now</Link>
+              </li>
+            ))}
+          </ul>
+          {/* Larger screens: table */}
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full text-sm">
               <thead className="table-head"><tr><th className="th">ID</th><th className="th">Service</th><th className="th">Per 1k</th><th className="th">Min / Max</th><th className="th">Refill</th><th className="th"><span className="sr-only">Order</span></th></tr></thead>
               <tbody>
-                {items.map((s) => (
-                  <tr key={s.id} className="border-t border-line">
+                {shown.map((s) => (
+                  <tr key={s.id} className="border-t border-line transition hover:bg-blush/60">
                     <td className="td font-bold">{s.id}</td>
                     <td className="td max-w-[360px]">
                       <span className="font-semibold">{s.name}</span>
@@ -72,8 +100,15 @@ export default function ServicesBrowser({ services, initialPlatform }: { service
               </tbody>
             </table>
           </div>
+          {!open && (
+            <button type="button" onClick={() => setExpanded({ ...expanded, [cat]: true })}
+              className="w-full border-t border-line py-3 text-sm font-bold text-rose hover:bg-blush">
+              Show all {items.length} services ↓
+            </button>
+          )}
         </section>
-      ))}
+        );
+      })}
     </div>
   );
 }

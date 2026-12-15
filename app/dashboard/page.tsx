@@ -2,13 +2,14 @@ import Link from 'next/link';
 import { requireUser } from '@/lib/auth';
 import { getSettings } from '@/lib/settings';
 import { sql, num } from '@/lib/db';
-import { naira, nairaShort, int, timeAgo } from '@/lib/format';
+import { naira, nairaShort, int } from '@/lib/format';
 import StatCard from '@/components/StatCard';
 import BarChart from '@/components/BarChart';
-import StatusBadge from '@/components/StatusBadge';
 import Icon from '@/components/Icon';
 import GettingStarted from '@/components/guide/GettingStarted';
 import SisterSite from '@/components/SisterSite';
+import OrderCard from '@/components/OrderCard';
+import LiveRefresh from '@/components/LiveRefresh';
 
 export const metadata = { title: 'Overview' };
 
@@ -27,8 +28,9 @@ export default async function Overview({ searchParams }: { searchParams: { welco
                COALESCE((SELECT sum(charge - refunded) FROM orders
                          WHERE user_id = ${user.id} AND (created_at AT TIME ZONE 'Africa/Lagos')::date = d), 0) AS value
         FROM generate_series((now() AT TIME ZONE 'Africa/Lagos')::date - 13, (now() AT TIME ZONE 'Africa/Lagos')::date, '1 day') AS d`,
-    sql`SELECT id, service_name, quantity, charge, status, created_at FROM orders
-        WHERE user_id = ${user.id} ORDER BY id DESC LIMIT 6`,
+    sql`SELECT o.id, o.service_name, o.quantity, o.remains, o.link, o.charge, o.status, o.created_at, s.platform
+        FROM orders o JOIN services s ON s.id = o.service_id
+        WHERE o.user_id = ${user.id} ORDER BY o.id DESC LIMIT 6`,
   ]);
   const c = counts[0];
   const total = num(c.total);
@@ -66,6 +68,21 @@ export default async function Overview({ searchParams }: { searchParams: { welco
           </div>
         </div>
       </section>
+
+      <nav aria-label="Quick actions" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {([
+          ['/dashboard/new-order', 'plus', 'New order', 'Boost in a minute'],
+          ['/dashboard/funds', 'wallet', 'Add funds', 'Card, transfer, USSD'],
+          ['/dashboard/services', 'grid', 'Services', 'Prices & limits'],
+          ['/dashboard/tickets', 'chat', 'Get help', 'We reply fast'],
+        ] as const).map(([href, icon, t, d]) => (
+          <Link key={href} href={href}
+            className="group flex flex-col gap-3 rounded-3xl border border-line bg-white p-4 text-ink no-underline transition hover:-translate-y-0.5 hover:border-rose/40 hover:shadow-card">
+            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-petal text-rose-deep transition group-hover:bg-rose group-hover:text-white"><Icon name={icon} size={20} /></span>
+            <span className="flex flex-col"><span className="font-bold">{t}</span><span className="text-xs text-sub">{d}</span></span>
+          </Link>
+        ))}
+      </nav>
 
       <GettingStarted funded={user.balance > 0} ordered={total > 0} completed={num(c.completed) > 0 || num(c.partial) > 0} />
 
@@ -116,7 +133,7 @@ export default async function Overview({ searchParams }: { searchParams: { welco
 
       <section className="card overflow-hidden">
         <div className="flex items-center justify-between px-6 py-5">
-          <h2 className="text-xl font-bold">Recent orders</h2>
+          <h2 className="flex flex-wrap items-center gap-3 text-xl font-bold">Recent orders <LiveRefresh active={num(c.active) > 0} every={25} /></h2>
           <Link href="/dashboard/orders" className="font-bold">See all</Link>
         </div>
         {recent.length === 0 ? (
@@ -125,22 +142,8 @@ export default async function Overview({ searchParams }: { searchParams: { welco
             <Link href="/dashboard/new-order" className="btn-primary">Place your first order</Link>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[620px] text-sm">
-              <thead className="table-head"><tr><th className="th">ID</th><th className="th">Service</th><th className="th">Qty</th><th className="th">Charge</th><th className="th">Status</th><th className="th">When</th></tr></thead>
-              <tbody>
-                {recent.map((o) => (
-                  <tr key={o.id} className="border-t border-line">
-                    <td className="td"><Link href={`/dashboard/orders/${o.id}`} className="font-bold">#{o.id}</Link></td>
-                    <td className="td">{o.service_name}</td>
-                    <td className="td">{int(o.quantity)}</td>
-                    <td className="td font-semibold">{naira(o.charge)}</td>
-                    <td className="td"><StatusBadge status={o.status} /></td>
-                    <td className="td text-sub">{timeAgo(o.created_at)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="grid gap-3 px-4 pb-5 sm:px-6 md:grid-cols-2">
+            {recent.map((o) => <OrderCard key={o.id} o={o} />)}
           </div>
         )}
       </section>

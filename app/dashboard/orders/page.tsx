@@ -7,6 +7,8 @@ import StatusBadge from '@/components/StatusBadge';
 import Pagination from '@/components/Pagination';
 import Icon from '@/components/Icon';
 import StatusGuide from '@/components/guide/StatusGuide';
+import OrderCard from '@/components/OrderCard';
+import LiveRefresh from '@/components/LiveRefresh';
 import { refillAction } from '../actions';
 
 export const metadata = { title: 'My orders' };
@@ -47,7 +49,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: { tab
   }
   const w = where.join(' AND ');
   const [rows, count, tabCounts] = await Promise.all([
-    query(`SELECT o.*, s.refill FROM orders o JOIN services s ON s.id = o.service_id WHERE ${w}
+    query(`SELECT o.*, s.refill, s.platform FROM orders o JOIN services s ON s.id = o.service_id WHERE ${w}
            ORDER BY o.id DESC LIMIT ${PER} OFFSET ${(page - 1) * PER}`, params),
     query(`SELECT count(*) AS n FROM orders o WHERE ${w}`, params),
     sql`SELECT count(*) AS "all",
@@ -65,7 +67,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: { tab
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="page-title">My orders</h1>
-          <p className="mt-1 text-muted">Statuses refresh automatically while you’re here.</p>
+          <p className="mt-1 flex flex-wrap items-center gap-2 text-muted">Statuses update by themselves while you’re here. <LiveRefresh active={num(tabCounts[0].active) > 0} every={20} /></p>
         </div>
         <Link href="/dashboard/new-order" className="btn-primary"><Icon name="plus" size={18} />New order</Link>
       </div>
@@ -95,9 +97,18 @@ export default async function OrdersPage({ searchParams }: { searchParams: { tab
         </div>
 
         {rows.length === 0 ? (
-          <p className="px-6 py-12 text-center text-muted">No orders here yet.</p>
+          <div className="flex flex-col items-center gap-3 px-6 py-14 text-center">
+            <span className="flex h-14 w-14 items-center justify-center rounded-3xl bg-petal text-rose-deep"><Icon name="list" size={26} /></span>
+            <p className="font-bold">{q ? 'No orders match your search' : 'No orders here yet'}</p>
+            <p className="max-w-xs text-sm text-muted">{q ? 'Try a different order number, link or service name.' : 'When you place an order it shows up here with live progress.'}</p>
+            {!q && <Link href="/dashboard/new-order" className="btn-primary mt-1"><Icon name="plus" size={18} />Place an order</Link>}
+          </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <div className="grid gap-3 p-4 md:hidden">
+            {rows.map((o) => <OrderCard key={o.id} o={o} />)}
+          </div>
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[900px] text-sm">
               <thead className="table-head">
                 <tr><th className="th">ID</th><th className="th">Service</th><th className="th">Link</th><th className="th">Qty</th>
@@ -129,6 +140,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: { tab
               </tbody>
             </table>
           </div>
+          </>
         )}
         <Pagination page={page} pages={pages} base="/dashboard/orders" params={{ tab, q }} />
       </div>

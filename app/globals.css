@@ -52,3 +52,8 @@
 @keyframes wa-ping { 75%, 100% { transform: scale(1.3); opacity: 0; } }
 .wa-ping { animation: wa-ping 2s cubic-bezier(0, 0, 0.2, 1) infinite; }
 @media (prefers-reduced-motion: reduce) { .wa-ping { animation: none; } }
+
+/* Page change: ease in, and end with no transform so fixed-position elements keep working. */
+@keyframes page-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.page-in { animation: page-in .35s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .page-in { animation: none; } }

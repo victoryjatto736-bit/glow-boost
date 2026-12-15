@@ -5,6 +5,8 @@ import { sql, num } from '@/lib/db';
 import { syncOrders, retryQueuedOrders } from '@/lib/wallet';
 import { naira, int, dateTime } from '@/lib/format';
 import StatusBadge from '@/components/StatusBadge';
+import PlatformBadge from '@/components/PlatformBadge';
+import LiveRefresh from '@/components/LiveRefresh';
 import Icon from '@/components/Icon';
 import { refillAction } from '../../actions';
 
@@ -56,12 +58,18 @@ export default async function OrderPage({ params, searchParams }: { params: { id
       )}
 
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
+        <div className="flex min-w-0 items-start gap-4">
+        <PlatformBadge platform={o.platform} size={52} />
+        <div className="min-w-0">
           <p className="text-sm font-bold uppercase tracking-wider text-rose">{o.platform} · Order #{o.id}</p>
           <h1 className="page-title mt-1">{o.service_name}</h1>
           <p className="mt-1 text-sm text-sub">Placed {dateTime(o.created_at)}</p>
         </div>
-        <StatusBadge status={o.status} />
+        </div>
+        <div className="flex flex-col items-end gap-2">
+          <StatusBadge status={o.status} />
+          <LiveRefresh active={open} every={20} />
+        </div>
       </div>
 
       <section className="card flex flex-col gap-5 p-6">
@@ -73,7 +81,7 @@ export default async function OrderPage({ params, searchParams }: { params: { id
           <span className="font-display text-2xl font-extrabold text-rose">{pct}%</span>
         </div>
         <div className="h-3 overflow-hidden rounded-full bg-soft" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Delivery progress">
-          <div className={`h-full rounded-full ${o.status === 'canceled' || o.status === 'failed' ? 'bg-[#B9A5AE]' : 'bg-rose'} transition-all`} style={{ width: `${pct}%` }} />
+          <div className={`h-full rounded-full ${o.status === 'canceled' || o.status === 'failed' ? 'bg-[#B9A5AE]' : 'bg-gradient-to-r from-rose to-rose-light'} transition-[width] duration-700 ${open && pct === 0 ? 'animate-pulse' : ''}`} style={{ width: `${open && pct === 0 ? 12 : pct}%` }} />
         </div>
         <ol className="grid gap-4 sm:grid-cols-4">
           {steps.map((st, i) => (
