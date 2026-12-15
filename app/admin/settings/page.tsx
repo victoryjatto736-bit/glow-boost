@@ -25,6 +25,9 @@ export default async function AdminSettings() {
           <label className="label">Announcement banner <span className="font-medium text-sub">(leave empty to hide)</span>
             <textarea className="input" name="announcement" rows={2} defaultValue={s.announcement} />
           </label>
+          <label className="label">Pop-up message after sign up / log in <span className="font-medium text-sub">(optional — e.g. a promo or news)</span>
+            <textarea className="input" name="popup_message" rows={2} defaultValue={s.popup_message} placeholder="🎉 This week: 10% extra on every wallet top-up above ₦5,000!" />
+          </label>
         </section>
 
         <section className="card flex flex-col gap-4 p-6">

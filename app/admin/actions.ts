@@ -210,7 +210,7 @@ export async function adminReplyAction(fd: FormData) {
 
 export async function saveSettingsAction(_: FormState, fd: FormData): Promise<FormState> {
   const admin = await requireAdmin();
-  const text = ['site_name', 'announcement', 'support_contact', 'provider_url'] as const;
+  const text = ['site_name', 'announcement', 'popup_message', 'support_contact', 'provider_url'] as const;
   for (const k of text) await setSetting(k, String(fd.get(k) || '').trim());
   // WhatsApp: store in international format (0913… -> 234913…).
   let wa = String(fd.get('whatsapp') || '').replace(/\D/g, '');

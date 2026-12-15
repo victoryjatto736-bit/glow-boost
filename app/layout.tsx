@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import WhatsAppButton from '@/components/WhatsAppButton';
+import WelcomePopup from '@/components/WelcomePopup';
 import { getSettings } from '@/lib/settings';
 
 // Fonts load in the browser from Google Fonts (not at build time, so builds never fail on a font download).
@@ -29,6 +30,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         {children}
         <WhatsAppButton number={s.whatsapp} />
+        <WelcomePopup siteName={s.site_name} message={s.popup_message} whatsapp={s.whatsapp} />
       </body>
     </html>
   );
