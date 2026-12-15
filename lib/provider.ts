@@ -42,7 +42,9 @@ async function call<T>(params: Record<string, string | number>): Promise<T> {
   try {
     data = JSON.parse(text);
   } catch {
-    throw new Error(`Provider returned an invalid response (HTTP ${res.status})`);
+    // Keep a short, readable piece of what the provider sent back so the admin can see the real reason.
+    const snippet = text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160);
+    throw new Error(`Provider returned an invalid response (HTTP ${res.status})${snippet ? `: ${snippet}` : ': empty reply'}`);
   }
   if (data && typeof data === 'object' && !Array.isArray(data) && data.error) {
     throw new Error(String(data.error));
