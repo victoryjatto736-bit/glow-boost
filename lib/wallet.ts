@@ -75,12 +75,25 @@ export async function placeOrder(
     return { ok: true, orderId, charge };
   } catch (e: any) {
     const msg = String(e?.message || 'Provider error').slice(0, 300);
+    if (isUncertain(msg)) {
+      // We don't know if the provider took the order (bad reply or connection dropped). Don't tell the
+      // customer it failed — keep it as received and let the admin confirm it from Admin → Orders.
+      await sql`UPDATE orders SET status = 'pending', error = ${'Needs checking: ' + msg}, updated_at = now() WHERE id = ${orderId}`;
+      return { ok: true, orderId, charge };
+    }
     await sql`UPDATE orders SET status = 'failed', error = ${msg}, refunded = ${charge}, refund_done = true, updated_at = now()
               WHERE id = ${orderId}`;
     await sql`UPDATE users SET total_spent = GREATEST(total_spent - ${charge}, 0) WHERE id = ${userId}`;
     await credit(userId, charge, 'refund', `Refund · order #${orderId} could not be placed`, `order:${orderId}`);
     return { ok: false, error: `${friendlyProviderError(msg)} Your money has been refunded.` };
   }
+}
+
+/** The provider may have accepted the order even though we couldn't read its answer. */
+function isUncertain(msg: string) {
+  const m = msg.toLowerCase();
+  return m.includes('invalid response') || m.includes('fetch failed') || m.includes('timeout')
+    || m.includes('timed out') || m.includes('network') || m.includes('econnreset') || m.includes('socket');
 }
 
 /** Turn the provider's reason into something a customer understands (never mention the provider's balance). */

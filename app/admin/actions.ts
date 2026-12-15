@@ -107,9 +107,9 @@ export async function adminOrderAction(fd: FormData) {
   const o = (await sql`SELECT * FROM orders WHERE id = ${id}`)[0];
   if (!o) return;
   if (op === 'complete') {
-    await sql`UPDATE orders SET status = 'completed', remains = 0, updated_at = now() WHERE id = ${id}`;
+    await sql`UPDATE orders SET status = 'completed', remains = 0, error = null, updated_at = now() WHERE id = ${id}`;
   } else if (op === 'processing') {
-    await sql`UPDATE orders SET status = 'in_progress', updated_at = now() WHERE id = ${id}`;
+    await sql`UPDATE orders SET status = 'in_progress', error = null, updated_at = now() WHERE id = ${id}`;
   } else if (op === 'cancel_refund') {
     await sql`UPDATE orders SET status = 'canceled', updated_at = now() WHERE id = ${id}`;
     await refundOrder(id, num(o.charge), `Refund · order #${id} canceled by support`);
