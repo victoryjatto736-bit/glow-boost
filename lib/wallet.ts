@@ -79,8 +79,20 @@ export async function placeOrder(
               WHERE id = ${orderId}`;
     await sql`UPDATE users SET total_spent = GREATEST(total_spent - ${charge}, 0) WHERE id = ${userId}`;
     await credit(userId, charge, 'refund', `Refund · order #${orderId} could not be placed`, `order:${orderId}`);
-    return { ok: false, error: 'The order could not be placed right now. Your money has been refunded.' };
+    return { ok: false, error: `${friendlyProviderError(msg)} Your money has been refunded.` };
   }
+}
+
+/** Turn the provider's reason into something a customer understands (never mention the provider's balance). */
+function friendlyProviderError(msg: string) {
+  const m = msg.toLowerCase();
+  if (m.includes('active order') && m.includes('link'))
+    return 'There is already an order running on this link. Please wait until it finishes, then order again.';
+  if (m.includes('link') && (m.includes('invalid') || m.includes('incorrect') || m.includes('private')))
+    return 'That link didn’t work. Check it’s the right link and the account is public.';
+  if (m.includes('quantity') || m.includes('min') || m.includes('max'))
+    return 'That quantity isn’t accepted for this service right now. Try a different amount.';
+  return 'The order could not be placed right now. Please try again in a few minutes or message us on WhatsApp.';
 }
 
 /** Refund an order once (full for canceled, the undelivered part for partial). */
