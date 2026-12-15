@@ -5,7 +5,7 @@ import { randomInt } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { sql, num } from '@/lib/db';
 import { requireAdmin } from '@/lib/auth';
-import { credit, debit, refundOrder, syncOrders } from '@/lib/wallet';
+import { credit, debit, refundOrder, syncOrders, retryQueuedOrders } from '@/lib/wallet';
 import { provider } from '@/lib/provider';
 import { getSettings, setSetting } from '@/lib/settings';
 import { detectPlatform } from '@/lib/format';
@@ -131,6 +131,7 @@ export async function adminOrderAction(fd: FormData) {
 export async function syncAllOrdersAction(_: FormState): Promise<FormState> {
   await requireAdmin();
   try {
+    await retryQueuedOrders(undefined, 50).catch(() => 0);
     const n = await syncOrders(undefined, 200);
     revalidatePath('/admin/orders');
     return { message: `Checked ${n} open orders with the provider.` };

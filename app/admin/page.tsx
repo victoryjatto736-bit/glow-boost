@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { sql, num } from '@/lib/db';
 import { provider } from '@/lib/provider';
+import { retryQueuedOrders } from '@/lib/wallet';
 import { naira, nairaShort, int, timeAgo } from '@/lib/format';
 import StatCard from '@/components/StatCard';
 import BarChart from '@/components/BarChart';
@@ -10,6 +11,7 @@ import SetupChecklist from '@/components/admin/SetupChecklist';
 export const metadata = { title: 'Admin overview' };
 
 export default async function AdminOverview() {
+  await retryQueuedOrders(undefined, 20).catch(() => 0);
   const [today, totals, daily, top, recent, pending, providerBal] = await Promise.all([
     sql`SELECT
           COALESCE((SELECT sum(charge - refunded) FROM orders WHERE created_at >= date_trunc('day', now() AT TIME ZONE 'Africa/Lagos') AT TIME ZONE 'Africa/Lagos'), 0) AS revenue,

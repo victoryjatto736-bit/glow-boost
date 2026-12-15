@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
 import { sql, num } from '@/lib/db';
-import { syncOrders } from '@/lib/wallet';
+import { syncOrders, retryQueuedOrders } from '@/lib/wallet';
 import { naira, int, dateTime } from '@/lib/format';
 import StatusBadge from '@/components/StatusBadge';
 import Icon from '@/components/Icon';
@@ -21,6 +21,10 @@ export default async function OrderPage({ params, searchParams }: { params: { id
   if (o.provider_order_id && ['pending', 'processing', 'in_progress'].includes(o.status)
       && Date.now() - new Date(o.updated_at).getTime() > 60_000) {
     await syncOrders(user.id, 50).catch(() => 0);
+    o = (await sql`SELECT o.*, s.refill, s.platform FROM orders o JOIN services s ON s.id = o.service_id WHERE o.id = ${id}`)[0];
+  }
+  if (!o.provider_order_id && o.status === 'pending') {
+    await retryQueuedOrders(user.id, 5).catch(() => 0);
     o = (await sql`SELECT o.*, s.refill, s.platform FROM orders o JOIN services s ON s.id = o.service_id WHERE o.id = ${id}`)[0];
   }
   const refills = await sql`SELECT * FROM refills WHERE order_id = ${id} ORDER BY id DESC LIMIT 5`;
@@ -97,7 +101,12 @@ export default async function OrderPage({ params, searchParams }: { params: { id
             <div className="flex justify-between gap-4"><dt className="text-sub">Remaining</dt><dd className="font-semibold">{int(remains)}</dd></div>
             <div className="flex justify-between gap-4"><dt className="text-sub">Charged</dt><dd className="font-semibold">{naira(o.charge)}</dd></div>
             {num(o.refunded) > 0 && <div className="flex justify-between gap-4"><dt className="text-sub">Refunded to wallet</dt><dd className="font-bold text-[#1E6B45]">+{naira(o.refunded)}</dd></div>}
-            {o.error && <div className="rounded-2xl bg-[#FFE1E8] p-3 font-semibold text-[#A3123F]">{o.error}</div>}
+            {o.status === 'failed' && (
+              <div className="rounded-2xl bg-[#FFE1E8] p-3 font-semibold text-[#A3123F]">This order couldn’t start, so the full amount went back to your wallet.</div>
+            )}
+            {open && !o.provider_order_id && (
+              <div className="rounded-2xl bg-soft p-3 font-semibold text-muted">Your order is in the queue and will start shortly. No need to order again.</div>
+            )}
           </dl>
         </section>
         <section className="card flex flex-col gap-3 p-6">

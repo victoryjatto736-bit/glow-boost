@@ -75,37 +75,75 @@ export async function placeOrder(
     return { ok: true, orderId, charge };
   } catch (e: any) {
     const msg = String(e?.message || 'Provider error').slice(0, 300);
-    if (isUncertain(msg)) {
-      // We don't know if the provider took the order (bad reply or connection dropped). Don't tell the
-      // customer it failed — keep it as received and let the admin confirm it from Admin → Orders.
-      await sql`UPDATE orders SET status = 'pending', error = ${'Needs checking: ' + msg}, updated_at = now() WHERE id = ${orderId}`;
-      return { ok: true, orderId, charge };
+    const kind = classifyProviderError(msg);
+    if (kind === 'customer') {
+      // Only problems the customer can fix themselves (bad link, wrong quantity) are refused + refunded.
+      await failAndRefund(userId, orderId, charge, msg);
+      return { ok: false, error: `${customerMessage(msg)} Your money has been refunded.` };
     }
-    await sql`UPDATE orders SET status = 'failed', error = ${msg}, refunded = ${charge}, refund_done = true, updated_at = now()
-              WHERE id = ${orderId}`;
-    await sql`UPDATE users SET total_spent = GREATEST(total_spent - ${charge}, 0) WHERE id = ${userId}`;
-    await credit(userId, charge, 'refund', `Refund · order #${orderId} could not be placed`, `order:${orderId}`);
-    return { ok: false, error: `${friendlyProviderError(msg)} Your money has been refunded.` };
+    // Anything else: the customer just sees their order as Pending. Unclear replies wait for the admin
+    // to check; everything else is queued and sent again automatically.
+    const note = kind === 'uncertain' ? `Needs checking: ${msg}` : `Queued: ${msg}`;
+    await sql`UPDATE orders SET status = 'pending', error = ${note}, updated_at = now() WHERE id = ${orderId}`;
+    return { ok: true, orderId, charge };
   }
 }
 
-/** The provider may have accepted the order even though we couldn't read its answer. */
-function isUncertain(msg: string) {
-  const m = msg.toLowerCase();
-  return m.includes('invalid response') || m.includes('fetch failed') || m.includes('timeout')
-    || m.includes('timed out') || m.includes('network') || m.includes('econnreset') || m.includes('socket');
+async function failAndRefund(userId: number, orderId: number, charge: number, msg: string) {
+  const r = await sql`UPDATE orders SET status = 'failed', error = ${msg}, refunded = ${charge}, refund_done = true, updated_at = now()
+            WHERE id = ${orderId} AND refund_done = false RETURNING id`;
+  if (!r[0]) return;
+  await sql`UPDATE users SET total_spent = GREATEST(total_spent - ${charge}, 0) WHERE id = ${userId}`;
+  await credit(userId, charge, 'refund', `Refund · order #${orderId} could not be placed`, `order:${orderId}`);
 }
 
-/** Turn the provider's reason into something a customer understands (never mention the provider's balance). */
-function friendlyProviderError(msg: string) {
+type ErrKind = 'customer' | 'uncertain' | 'queue';
+/** Sort the provider's reason: the customer's mistake, an unreadable reply, or something to retry later. */
+function classifyProviderError(msg: string): ErrKind {
   const m = msg.toLowerCase();
-  if (m.includes('active order') && m.includes('link'))
-    return 'There is already an order running on this link. Please wait until it finishes, then order again.';
-  if (m.includes('link') && (m.includes('invalid') || m.includes('incorrect') || m.includes('private')))
-    return 'That link didn’t work. Check it’s the right link and the account is public.';
-  if (m.includes('quantity') || m.includes('min') || m.includes('max'))
-    return 'That quantity isn’t accepted for this service right now. Try a different amount.';
-  return 'The order could not be placed right now. Please try again in a few minutes or message us on WhatsApp.';
+  if (m.includes('invalid response') || m.includes('fetch failed') || m.includes('timeout') || m.includes('timed out')
+      || m.includes('network') || m.includes('econnreset') || m.includes('socket')) return 'uncertain';
+  if (m.includes('active order')) return 'queue';
+  if ((m.includes('link') || m.includes('url') || m.includes('username')) &&
+      (m.includes('invalid') || m.includes('incorrect') || m.includes('private') || m.includes('wrong') || m.includes('not found'))) return 'customer';
+  if (m.includes('quantity') && (m.includes('min') || m.includes('max') || m.includes('less') || m.includes('more'))) return 'customer';
+  return 'queue';
+}
+
+function customerMessage(msg: string) {
+  const m = msg.toLowerCase();
+  if (m.includes('quantity')) return 'That quantity isn’t accepted for this service. Try a different amount.';
+  return 'That link didn’t work. Check it’s the right link and the account is public.';
+}
+
+/** Send queued orders again (e.g. after a busy link frees up or the provider is topped up). */
+export async function retryQueuedOrders(userId?: number, limit = 20) {
+  const rows = userId
+    ? await sql`SELECT o.id, o.user_id, o.link, o.quantity, o.charge, s.provider_service_id FROM orders o JOIN services s ON s.id = o.service_id
+                WHERE o.user_id = ${userId} AND o.status = 'pending' AND o.provider_order_id IS NULL AND o.error LIKE 'Queued:%'
+                  AND o.updated_at < now() - interval '2 minutes' ORDER BY o.id LIMIT ${limit}`
+    : await sql`SELECT o.id, o.user_id, o.link, o.quantity, o.charge, s.provider_service_id FROM orders o JOIN services s ON s.id = o.service_id
+                WHERE o.status = 'pending' AND o.provider_order_id IS NULL AND o.error LIKE 'Queued:%'
+                  AND o.updated_at < now() - interval '2 minutes' ORDER BY o.id LIMIT ${limit}`;
+  let sent = 0;
+  for (const o of rows) {
+    if (!o.provider_service_id) continue;
+    // Claim it first so two page loads can't send the same order twice.
+    const claim = await sql`UPDATE orders SET updated_at = now() WHERE id = ${o.id} AND provider_order_id IS NULL
+                            AND updated_at < now() - interval '2 minutes' RETURNING id`;
+    if (!claim[0]) continue;
+    try {
+      const res = await provider.add(o.provider_service_id, o.link, o.quantity);
+      await sql`UPDATE orders SET provider_order_id = ${String(res.order)}, status = 'processing', error = null, updated_at = now() WHERE id = ${o.id}`;
+      sent++;
+    } catch (e: any) {
+      const msg = String(e?.message || 'Provider error').slice(0, 300);
+      const kind = classifyProviderError(msg);
+      if (kind === 'customer') await failAndRefund(o.user_id, o.id, num(o.charge), msg);
+      else await sql`UPDATE orders SET error = ${(kind === 'uncertain' ? 'Needs checking: ' : 'Queued: ') + msg}, updated_at = now() WHERE id = ${o.id}`;
+    }
+  }
+  return sent;
 }
 
 /** Refund an order once (full for canceled, the undelivered part for partial). */

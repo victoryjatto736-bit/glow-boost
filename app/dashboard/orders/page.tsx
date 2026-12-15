@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { requireUser } from '@/lib/auth';
 import { query, sql, num } from '@/lib/db';
-import { syncOrders } from '@/lib/wallet';
+import { syncOrders, retryQueuedOrders } from '@/lib/wallet';
 import { naira, int, dateTime } from '@/lib/format';
 import StatusBadge from '@/components/StatusBadge';
 import Pagination from '@/components/Pagination';
@@ -29,6 +29,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: { tab
   const stale = await sql`SELECT 1 FROM orders WHERE user_id = ${user.id} AND provider_order_id IS NOT NULL
     AND status IN ('pending','processing','in_progress') AND updated_at < now() - interval '3 minutes' LIMIT 1`;
   if (stale[0]) await syncOrders(user.id, 50).catch(() => 0);
+  await retryQueuedOrders(user.id, 10).catch(() => 0);
 
   const tab = searchParams.tab || 'all';
   const q = (searchParams.q || '').trim();
