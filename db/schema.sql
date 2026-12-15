@@ -149,3 +149,49 @@ INSERT INTO settings (key, value) VALUES
   ('provider_url', ''),
   ('provider_key', '')
 ON CONFLICT (key) DO NOTHING;
+
+-- Coupons (percent off an order)
+CREATE TABLE IF NOT EXISTS coupons (
+  code          TEXT PRIMARY KEY,
+  percent       NUMERIC(5,2) NOT NULL CHECK (percent > 0 AND percent <= 90),
+  min_order     NUMERIC(14,2) NOT NULL DEFAULT 0,
+  max_uses      INTEGER,
+  used_count    INTEGER NOT NULL DEFAULT 0,
+  once_per_user BOOLEAN NOT NULL DEFAULT true,
+  expires_at    TIMESTAMPTZ,
+  active        BOOLEAN NOT NULL DEFAULT true,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS coupon_redemptions (
+  id         SERIAL PRIMARY KEY,
+  code       TEXT NOT NULL REFERENCES coupons(code) ON DELETE CASCADE,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  order_id   INTEGER REFERENCES orders(id) ON DELETE SET NULL,
+  discount   NUMERIC(14,2) NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS coupon_code TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS discount NUMERIC(14,2) NOT NULL DEFAULT 0;
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS pending_coupon TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email_notifications BOOLEAN NOT NULL DEFAULT true;
+
+-- Self-service password reset links
+CREATE TABLE IF NOT EXISTS password_resets (
+  id         SERIAL PRIMARY KEY,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL UNIQUE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  used_at    TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Customer reviews (shown on the home page once approved)
+CREATE TABLE IF NOT EXISTS reviews (
+  id         SERIAL PRIMARY KEY,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  order_id   INTEGER NOT NULL UNIQUE REFERENCES orders(id) ON DELETE CASCADE,
+  rating     INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  body       TEXT,
+  approved   BOOLEAN NOT NULL DEFAULT false,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);

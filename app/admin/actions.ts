@@ -6,6 +6,7 @@ import { revalidatePath } from 'next/cache';
 import { sql, num } from '@/lib/db';
 import { requireAdmin } from '@/lib/auth';
 import { credit, debit, refundOrder, syncOrders, retryQueuedOrders } from '@/lib/wallet';
+import { notifyOrderFinished } from '@/lib/notify';
 import { provider } from '@/lib/provider';
 import { getSettings, setSetting } from '@/lib/settings';
 import { detectPlatform } from '@/lib/format';
@@ -124,6 +125,7 @@ export async function adminOrderAction(fd: FormData) {
       }
     }
   }
+  if (op === 'complete' || op === 'cancel_refund') await notifyOrderFinished(id).catch(() => {});
   await log(admin.id, `order_${op}`, `#${id}`);
   revalidatePath('/admin/orders');
 }
@@ -260,4 +262,52 @@ export async function adminMarkPaidAction(fd: FormData) {
   }
   revalidatePath('/admin/payments');
   redirect('/admin/payments?status=pending&recheck=manual');
+}
+
+/* ---------- Coupons ---------- */
+export async function createCouponAction(_: FormState, fd: FormData): Promise<FormState> {
+  const admin = await requireAdmin();
+  const code = String(fd.get('code') || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 30);
+  const percent = Number(fd.get('percent'));
+  const minOrder = Number(fd.get('min_order') || 0);
+  const maxUsesRaw = String(fd.get('max_uses') || '').trim();
+  const maxUses = maxUsesRaw ? Math.floor(Number(maxUsesRaw)) : null;
+  const expires = String(fd.get('expires') || '').trim();
+  const once = fd.get('once_per_user') === 'on';
+  if (code.length < 3) return { error: 'Code must be at least 3 letters or numbers.' };
+  if (!(percent > 0 && percent <= 90)) return { error: 'Discount must be between 1 and 90%.' };
+  if (!(minOrder >= 0)) return { error: 'Minimum order must be 0 or more.' };
+  if (maxUses !== null && !(maxUses > 0)) return { error: 'Max uses must be empty or more than 0.' };
+  const exists = await sql`SELECT 1 FROM coupons WHERE code = ${code}`;
+  if (exists[0]) return { error: `${code} already exists.` };
+  // Expiry date is the end of that day, Lagos time.
+  const expiresAt = expires ? new Date(`${expires}T23:59:59+01:00`).toISOString() : null;
+  await sql`INSERT INTO coupons (code, percent, min_order, max_uses, once_per_user, expires_at)
+            VALUES (${code}, ${percent}, ${minOrder}, ${maxUses}, ${once}, ${expiresAt})`;
+  await log(admin.id, 'coupon_create', `${code} ${percent}%`);
+  revalidatePath('/admin/coupons');
+  return { message: `Coupon ${code} created — ${percent}% off.` };
+}
+
+export async function couponToggleAction(fd: FormData) {
+  const admin = await requireAdmin();
+  const code = String(fd.get('code'));
+  const op = String(fd.get('op'));
+  if (op === 'delete') await sql`DELETE FROM coupons WHERE code = ${code} AND used_count = 0`;
+  else await sql`UPDATE coupons SET active = NOT active WHERE code = ${code}`;
+  await log(admin.id, `coupon_${op}`, code);
+  revalidatePath('/admin/coupons');
+}
+
+/* ---------- Reviews ---------- */
+export async function reviewModerateAction(fd: FormData) {
+  const admin = await requireAdmin();
+  const id = Number(fd.get('id'));
+  const op = String(fd.get('op'));
+  if (op === 'approve') await sql`UPDATE reviews SET approved = true WHERE id = ${id}`;
+  else if (op === 'hide') await sql`UPDATE reviews SET approved = false WHERE id = ${id}`;
+  else if (op === 'delete') await sql`DELETE FROM reviews WHERE id = ${id}`;
+  await log(admin.id, `review_${op}`, `#${id}`);
+  revalidatePath('/admin/reviews');
+  revalidatePath('/');
 }

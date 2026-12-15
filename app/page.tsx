@@ -7,6 +7,7 @@ import Icon from '@/components/Icon';
 import Logo from '@/components/Logo';
 import SiteHeader from '@/components/home/SiteHeader';
 import SisterSite from '@/components/SisterSite';
+import PlatformBadge from '@/components/PlatformBadge';
 import HeroCard from '@/components/home/HeroCard';
 import PriceCalculator, { type PublicService } from '@/components/home/PriceCalculator';
 import PlatformShowcase from '@/components/home/PlatformShowcase';
@@ -29,6 +30,20 @@ const FAQS = [
   ['Can I resell your services?', 'Yes. Every account gets a personal API key in the standard SMM panel format, so you can connect your own panel.'],
   ['Is this allowed by the platforms?', 'Paid engagement is against most platforms’ rules. Platforms can remove boosted followers or likes, and accounts that use these services can be restricted. Order at your own discretion.'],
 ];
+
+async function loadReviews() {
+  try {
+    const [rows, agg] = await Promise.all([
+      sql`SELECT r.rating, r.body, r.created_at, u.name, o.service_name, s.platform
+          FROM reviews r JOIN users u ON u.id = r.user_id JOIN orders o ON o.id = r.order_id JOIN services s ON s.id = o.service_id
+          WHERE r.approved = true ORDER BY (r.body IS NOT NULL) DESC, r.rating DESC, r.id DESC LIMIT 6`,
+      sql`SELECT count(*) AS n, COALESCE(avg(rating), 0) AS avg FROM reviews WHERE approved = true`,
+    ]);
+    return { items: rows, count: num(agg[0].n), avg: Math.round(num(agg[0].avg) * 10) / 10 };
+  } catch {
+    return { items: [] as any[], count: 0, avg: 0 };
+  }
+}
 
 async function loadData() {
   try {
@@ -66,7 +81,7 @@ function SectionHead({ eyebrow, title, text, center = false }: { eyebrow: string
 }
 
 export default async function Home() {
-  const [settings, user, { services, stats, feed }] = await Promise.all([getSettings(), getUser(), loadData()]);
+  const [settings, user, { services, stats, feed }, reviews] = await Promise.all([getSettings(), getUser(), loadData(), loadReviews()]);
   const name = settings.site_name;
   const startHref = user ? '/dashboard/new-order' : '/signup';
   const minPrice = services.length ? Math.min(...services.map((s) => s.price)) : 0;
@@ -358,6 +373,37 @@ quantity = 1000
           </Reveal>
         </div>
       </section>
+
+      {/* ───────── REVIEWS ───────── */}
+      {reviews.items.length > 0 && (
+        <section id="reviews" className="mx-auto max-w-6xl px-5 pt-24">
+          <Reveal>
+            <SectionHead eyebrow="Reviews" title="Loved by creators."
+              text={`${reviews.avg.toFixed(1)} out of 5 from ${reviews.count.toLocaleString()} verified order${reviews.count === 1 ? '' : 's'}.`} />
+          </Reveal>
+          <div className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {reviews.items.map((r: any, i: number) => (
+              <Reveal key={i} delay={i * 60}>
+                <figure className="flex h-full flex-col gap-4 rounded-3xl border border-line bg-white p-6 shadow-card">
+                  <span className="text-xl tracking-wide text-[#F5A524]" aria-label={`${r.rating} out of 5 stars`}>
+                    {'★'.repeat(r.rating)}<span className="text-mist">{'★'.repeat(5 - r.rating)}</span>
+                  </span>
+                  <blockquote className="flex-1 text-lg leading-relaxed text-ink">
+                    {r.body ? `“${r.body}”` : <span className="text-muted">Rated {r.rating} stars.</span>}
+                  </blockquote>
+                  <figcaption className="flex items-center gap-3">
+                    <PlatformBadge platform={r.platform} size={36} />
+                    <span className="flex min-w-0 flex-col">
+                      <span className="font-bold">{String(r.name).split(' ')[0]}</span>
+                      <span className="truncate text-xs text-sub">Verified order · {r.service_name}</span>
+                    </span>
+                  </figcaption>
+                </figure>
+              </Reveal>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* ───────── SISTER SITE ───────── */}
       <section className="mx-auto max-w-6xl px-5 pt-24">

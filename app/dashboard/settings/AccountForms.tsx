@@ -4,7 +4,7 @@ import { updateProfileAction, changePasswordAction } from '../actions';
 import SubmitButton from '@/components/SubmitButton';
 import FormMessage from '@/components/FormMessage';
 
-export default function AccountForms({ name, email, phone }: { name: string; email: string; phone: string }) {
+export default function AccountForms({ name, email, phone, emails = true }: { name: string; email: string; phone: string; emails?: boolean }) {
   const [p, profile] = useFormState(updateProfileAction, undefined);
   const [w, password] = useFormState(changePasswordAction, undefined);
   return (
@@ -15,6 +15,10 @@ export default function AccountForms({ name, email, phone }: { name: string; ema
         <label className="label">Full name<input className="input" name="name" defaultValue={name} required autoComplete="name" /></label>
         <label className="label">Email<input className="input bg-blush" value={email} disabled readOnly /></label>
         <label className="label">Phone / WhatsApp<input className="input" name="phone" defaultValue={phone} type="tel" autoComplete="tel" /></label>
+        <label className="flex items-start gap-3 text-sm font-semibold text-muted">
+          <input type="checkbox" name="email_notifications" defaultChecked={emails} className="mt-0.5 h-5 w-5 accent-rose" />
+          <span>Email me when an order finishes or a payment arrives</span>
+        </label>
         <SubmitButton className="btn-primary self-start" pendingText="Saving…">Save profile</SubmitButton>
       </form>
       <form action={password} className="card flex flex-col gap-5 p-6">

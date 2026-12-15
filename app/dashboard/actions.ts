@@ -118,7 +118,8 @@ export async function updateProfileAction(_: FormState, fd: FormData): Promise<F
   const name = String(fd.get('name') || '').trim();
   const phone = String(fd.get('phone') || '').trim();
   if (name.length < 2) return { error: 'Please enter your name.' };
-  await sql`UPDATE users SET name = ${name}, phone = ${phone || null} WHERE id = ${user.id}`;
+  const emails = fd.get('email_notifications') === 'on';
+  await sql`UPDATE users SET name = ${name}, phone = ${phone || null}, email_notifications = ${emails} WHERE id = ${user.id}`;
   revalidatePath('/dashboard', 'layout');
   return { message: 'Profile saved.' };
 }
@@ -160,4 +161,18 @@ export async function recoverPaymentAction(_: FormState, fd: FormData): Promise<
   if (result === 'pending') return { error: 'Paystack/Flutterwave hasn’t confirmed this payment yet. If you were debited, it usually confirms within a few minutes — we keep checking automatically. If it’s been over an hour, open a support ticket with this reference.' };
   if (result === 'failed') return { error: 'This payment was not completed or the amount didn’t match. If you were debited, open a support ticket with this reference.' };
   return { error: 'We couldn’t find a payment with that reference on your account. Check it matches your receipt (it starts with PS_ or FW_), or use the Flutterwave transaction ID.' };
+}
+
+export async function submitReviewAction(_: FormState, fd: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const orderId = Number(fd.get('order'));
+  const rating = Math.round(Number(fd.get('rating')));
+  const body = String(fd.get('body') || '').trim().slice(0, 500);
+  if (!(rating >= 1 && rating <= 5)) return { error: 'Tap the stars to choose a rating.' };
+  const o = (await sql`SELECT id FROM orders WHERE id = ${orderId} AND user_id = ${user.id} AND status IN ('completed','partial')`)[0];
+  if (!o) return { error: 'You can review an order once it’s delivered.' };
+  const r = await sql`INSERT INTO reviews (user_id, order_id, rating, body) VALUES (${user.id}, ${orderId}, ${rating}, ${body || null})
+                      ON CONFLICT (order_id) DO NOTHING RETURNING id`;
+  revalidatePath(`/dashboard/orders/${orderId}`);
+  return r[0] ? { message: 'Thank you! 💖 Your review helps other customers.' } : { error: 'You already reviewed this order.' };
 }

@@ -12,6 +12,8 @@ const NAV: NavItem[] = [
   { href: '/admin/services', label: 'Services & pricing', icon: 'grid' },
   { href: '/admin/reports', label: 'Profit report', icon: 'chart' },
   { href: '/admin/payments', label: 'Payments', icon: 'wallet' },
+  { href: '/admin/coupons', label: 'Coupons', icon: 'sparkle' },
+  { href: '/admin/reviews', label: 'Reviews', icon: 'heart' },
   { href: '/admin/tickets', label: 'Tickets', icon: 'chat' },
   { href: '/admin/logs', label: 'Activity log', icon: 'receipt' },
   { href: '/admin/settings', label: 'Settings', icon: 'settings' },

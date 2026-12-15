@@ -6,6 +6,7 @@ import { getUser } from '@/lib/auth';
 import { getSettings } from '@/lib/settings';
 import { placeOrder } from '@/lib/wallet';
 import { paystackInit, flutterwaveInit } from '@/lib/payments';
+import { evaluateCoupon } from '@/lib/coupons';
 import type { FormState } from '@/components/FormMessage';
 
 const validLink = (l: string) => /^https?:\/\/\S+$/i.test(l) || /^@?[\w.]{2,}$/.test(l);
@@ -30,10 +31,19 @@ export async function checkoutAction(_: FormState, fd: FormData): Promise<FormSt
     return { error: `Quantity must be between ${svc.min_qty.toLocaleString()} and ${svc.max_qty.toLocaleString()}.` };
   }
   if (!validLink(link)) return { error: 'Paste a valid profile or post link.' };
-  const charge = Math.round(((num(svc.price) * quantity) / 1000) * 100) / 100;
+  const subtotal = Math.round(((num(svc.price) * quantity) / 1000) * 100) / 100;
+  const couponInput = String(fd.get('coupon') || '').trim();
+  let charge = subtotal;
+  let coupon: string | null = null;
+  if (couponInput) {
+    const c = await evaluateCoupon(couponInput, user.id, subtotal);
+    if (!c.ok) return { error: c.error };
+    charge = Math.round((subtotal - c.discount) * 100) / 100;
+    coupon = c.code;
+  }
 
   if (mode === 'wallet') {
-    const r = await placeOrder(user.id, serviceId, link, quantity);
+    const r = await placeOrder(user.id, serviceId, link, quantity, 'web', coupon);
     revalidatePath('/dashboard', 'layout');
     if (!r.ok) return { error: r.error };
     redirect(`/dashboard/orders/${r.orderId}?placed=1`);
@@ -43,7 +53,7 @@ export async function checkoutAction(_: FormState, fd: FormData): Promise<FormSt
   const shortfall = Math.max(0, charge - user.balance);
   if (shortfall <= 0) return { error: 'You have enough in your wallet — pay with your wallet balance.' };
   const amount = Math.ceil(Math.max(shortfall, s.min_deposit));
-  const pending = { serviceId, link, quantity };
+  const pending = { serviceId, link, quantity, coupon };
 
   let url: string;
   try {
@@ -54,4 +64,15 @@ export async function checkoutAction(_: FormState, fd: FormData): Promise<FormSt
     return { error: e?.message || 'Could not start the payment. Please try again.' };
   }
   redirect(url);
+}
+
+/** Lets the checkout page show the discount before paying. Doesn't use the coupon up. */
+export async function previewCouponAction(code: string, serviceId: number, quantity: number):
+  Promise<{ ok: true; code: string; percent: number; discount: number } | { ok: false; error: string }> {
+  const user = await getUser();
+  if (!user) return { ok: false, error: 'Log in first to use a coupon.' };
+  const svc = (await sql`SELECT price FROM services WHERE id = ${serviceId} AND enabled = true`)[0];
+  if (!svc || !(quantity > 0)) return { ok: false, error: 'Choose a service and quantity first.' };
+  const subtotal = Math.round(((num(svc.price) * quantity) / 1000) * 100) / 100;
+  return evaluateCoupon(code, user.id, subtotal);
 }

@@ -1,6 +1,8 @@
 import 'server-only';
 import { sql, num } from './db';
 import { provider, mapStatus } from './provider';
+import { notifyOrderFinished } from './notify';
+import { evaluateCoupon, redeemCoupon, releaseCoupon } from './coupons';
 
 type TxType = 'deposit' | 'order' | 'refund' | 'admin_credit' | 'admin_debit' | 'referral';
 
@@ -35,7 +37,7 @@ export type PlaceOrderResult = { ok: true; orderId: number; charge: number } | {
 
 /** Validate, charge the wallet, send to the provider, and refund automatically if the provider rejects it. */
 export async function placeOrder(
-  userId: number, serviceId: number, link: string, quantity: number, source: 'web' | 'api' = 'web',
+  userId: number, serviceId: number, link: string, quantity: number, source: 'web' | 'api' = 'web', coupon?: string | null,
 ): Promise<PlaceOrderResult> {
   const svc = (await sql`SELECT * FROM services WHERE id = ${serviceId} AND enabled = true`)[0];
   if (!svc) return { ok: false, error: 'That service is not available.' };
@@ -47,18 +49,33 @@ export async function placeOrder(
     return { ok: false, error: 'Enter a valid link or username.' };
   }
 
-  const charge = Math.round(((num(svc.price) * quantity) / 1000) * 100) / 100;
+  const subtotal = Math.round(((num(svc.price) * quantity) / 1000) * 100) / 100;
   const cost = (num(svc.rate) * quantity) / 1000;
-  if (charge <= 0) return { ok: false, error: 'This service has no price yet.' };
+  if (subtotal <= 0) return { ok: false, error: 'This service has no price yet.' };
+
+  let discount = 0;
+  let couponCode: string | null = null;
+  if (coupon && coupon.trim()) {
+    const c = await evaluateCoupon(coupon, userId, subtotal);
+    if (!c.ok) return { ok: false, error: c.error };
+    discount = c.discount;
+    couponCode = c.code;
+  }
+  const charge = Math.round((subtotal - discount) * 100) / 100;
 
   const created = await sql`
-    INSERT INTO orders (user_id, service_id, service_name, link, quantity, charge, cost, status, source)
-    VALUES (${userId}, ${svc.id}, ${svc.name}, ${cleanLink}, ${quantity}, ${charge}, ${cost}, 'pending', ${source})
+    INSERT INTO orders (user_id, service_id, service_name, link, quantity, charge, cost, status, source, coupon_code, discount)
+    VALUES (${userId}, ${svc.id}, ${svc.name}, ${cleanLink}, ${quantity}, ${charge}, ${cost}, 'pending', ${source}, ${couponCode}, ${discount})
     RETURNING id`;
   const orderId: number = created[0].id;
+  if (couponCode && !(await redeemCoupon(couponCode, userId, orderId, discount))) {
+    await sql`DELETE FROM orders WHERE id = ${orderId}`;
+    return { ok: false, error: 'That coupon has just been fully used.' };
+  }
 
   const bal = await debit(userId, charge, 'order', `Order #${orderId} · ${svc.name}`, `order:${orderId}`, true);
   if (bal === null) {
+    if (couponCode) await releaseCoupon(orderId);
     await sql`DELETE FROM orders WHERE id = ${orderId}`;
     return { ok: false, error: 'Not enough balance. Please fund your wallet.' };
   }
@@ -93,6 +110,7 @@ async function failAndRefund(userId: number, orderId: number, charge: number, ms
   const r = await sql`UPDATE orders SET status = 'failed', error = ${msg}, refunded = ${charge}, refund_done = true, updated_at = now()
             WHERE id = ${orderId} AND refund_done = false RETURNING id`;
   if (!r[0]) return;
+  await releaseCoupon(orderId).catch(() => {});
   await sql`UPDATE users SET total_spent = GREATEST(total_spent - ${charge}, 0) WHERE id = ${userId}`;
   await credit(userId, charge, 'refund', `Refund · order #${orderId} could not be placed`, `order:${orderId}`);
 }
@@ -185,6 +203,7 @@ export async function syncOrders(userId?: number, limit = 100) {
       const amount = Math.round(((num(o.charge) * remains) / o.quantity) * 100) / 100;
       await refundOrder(o.id, amount, `Partial refund · order #${o.id} (${remains} not delivered)`);
     }
+    if (['completed', 'partial', 'canceled'].includes(status)) await notifyOrderFinished(o.id).catch(() => {});
   }
   return changed;
 }

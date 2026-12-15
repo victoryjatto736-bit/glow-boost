@@ -7,6 +7,7 @@ import { naira, int, dateTime } from '@/lib/format';
 import StatusBadge from '@/components/StatusBadge';
 import PlatformBadge from '@/components/PlatformBadge';
 import LiveRefresh from '@/components/LiveRefresh';
+import ReviewForm from '@/components/reviews/ReviewForm';
 import Icon from '@/components/Icon';
 import { refillAction } from '../../actions';
 
@@ -30,6 +31,7 @@ export default async function OrderPage({ params, searchParams }: { params: { id
     o = (await sql`SELECT o.*, s.refill, s.platform FROM orders o JOIN services s ON s.id = o.service_id WHERE o.id = ${id}`)[0];
   }
   const refills = await sql`SELECT * FROM refills WHERE order_id = ${id} ORDER BY id DESC LIMIT 5`;
+  const review = (await sql`SELECT rating, body FROM reviews WHERE order_id = ${id}`)[0];
 
   const remains = o.remains != null ? Number(o.remains) : (o.status === 'completed' ? 0 : o.quantity);
   const delivered = Math.max(0, o.quantity - remains);
@@ -133,6 +135,24 @@ export default async function OrderPage({ params, searchParams }: { params: { id
           )}
         </section>
       </div>
+
+      {['completed', 'partial'].includes(o.status) && (
+        <section className="card flex flex-col gap-4 p-6">
+          <div>
+            <h2 className="text-lg font-bold">{review ? 'Your review' : 'How did we do?'}</h2>
+            {!review && <p className="mt-1 text-sm text-muted">Rate this order — it takes 5 seconds and helps other customers.</p>}
+          </div>
+          {review ? (
+            <div className="flex flex-col gap-2">
+              <span className="text-2xl text-[#F5A524]" aria-label={`${review.rating} out of 5 stars`}>{'★'.repeat(review.rating)}<span className="text-mist">{'★'.repeat(5 - review.rating)}</span></span>
+              {review.body && <p className="text-muted">“{review.body}”</p>}
+              <p className="text-xs text-sub">Thanks for your feedback 💖</p>
+            </div>
+          ) : (
+            <ReviewForm orderId={o.id} />
+          )}
+        </section>
+      )}
     </div>
   );
 }

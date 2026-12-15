@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { useFormState, useFormStatus } from 'react-dom';
-import { checkoutAction } from './actions';
+import { checkoutAction, previewCouponAction } from './actions';
 import FormMessage from '@/components/FormMessage';
 import Icon from '@/components/Icon';
 import Step from '@/components/guide/Step';
@@ -33,7 +33,22 @@ export default function CheckoutForm({ service, initialQty, initialLink, user, g
   const [qty, setQty] = useState(initialQty);
   const [link, setLink] = useState(initialLink);
 
-  const charge = Math.round(((service.price * qty) / 1000) * 100) / 100;
+  const subtotal = Math.round(((service.price * qty) / 1000) * 100) / 100;
+  const [couponInput, setCouponInput] = useState('');
+  const [coupon, setCoupon] = useState<{ code: string; percent: number } | null>(null);
+  const [couponMsg, setCouponMsg] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
+  const discount = coupon ? Math.max(0, Math.min(subtotal - 0.01, Math.round(subtotal * coupon.percent) / 100)) : 0;
+  const charge = Math.round((subtotal - discount) * 100) / 100;
+
+  async function applyCoupon() {
+    if (!couponInput.trim()) return;
+    setChecking(true); setCouponMsg(null);
+    const r = await previewCouponAction(couponInput, service.id, qty).catch(() => null);
+    setChecking(false);
+    if (r && r.ok) { setCoupon({ code: r.code, percent: r.percent }); setCouponInput(r.code); }
+    else { setCoupon(null); setCouponMsg(r && !r.ok ? r.error : 'Could not check that coupon. Try again.'); }
+  }
   const qtyOk = Number.isInteger(qty) && qty >= service.min_qty && qty <= service.max_qty;
   const balance = user?.balance ?? 0;
   const enough = !!user && balance >= charge;
@@ -96,6 +111,12 @@ export default function CheckoutForm({ service, initialQty, initialLink, user, g
           <dl className="mt-4 flex flex-col gap-3 text-sm">
             <div className="flex justify-between gap-4"><dt className="text-mist">Quantity</dt><dd className="font-semibold">{qty.toLocaleString()}</dd></div>
             <div className="flex justify-between gap-4"><dt className="text-mist">Price per 1,000</dt><dd className="font-semibold">{fmt(service.price)}</dd></div>
+            {coupon && (
+              <>
+                <div className="flex justify-between gap-4"><dt className="text-mist">Subtotal</dt><dd className="font-semibold">{fmt(subtotal)}</dd></div>
+                <div className="flex justify-between gap-4"><dt className="text-rose-light">Coupon {coupon.code} (−{coupon.percent}%)</dt><dd className="font-bold text-rose-light">−{fmt(discount)}</dd></div>
+              </>
+            )}
             {user && <div className="flex justify-between gap-4"><dt className="text-mist">Wallet balance</dt><dd className="font-semibold">{fmt(balance)}</dd></div>}
             <div className="flex items-end justify-between gap-4 border-t border-plum pt-3">
               <dt className="font-bold">Total</dt>
@@ -103,6 +124,25 @@ export default function CheckoutForm({ service, initialQty, initialLink, user, g
             </div>
           </dl>
         </div>
+
+        {user && (
+          <div className="card flex flex-col gap-3 p-5">
+            <label htmlFor="coupon" className="font-bold">Have a coupon code?</label>
+            <input type="hidden" name="coupon" value={coupon?.code || ''} />
+            <div className="flex gap-2">
+              <input id="coupon" className="input min-w-0 flex-1 uppercase" value={couponInput} autoComplete="off" placeholder="e.g. GLOW10"
+                onChange={(e) => { setCouponInput(e.target.value); if (coupon) setCoupon(null); setCouponMsg(null); }}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); applyCoupon(); } }} />
+              {coupon ? (
+                <button type="button" className="btn-ghost flex-none px-4" onClick={() => { setCoupon(null); setCouponInput(''); }}>Remove</button>
+              ) : (
+                <button type="button" className="btn-dark flex-none px-4" onClick={applyCoupon} disabled={checking || !couponInput.trim()}>{checking ? '…' : 'Apply'}</button>
+              )}
+            </div>
+            {coupon && <p className="text-sm font-bold text-[#1E6B45]">✓ {coupon.percent}% off applied — you save {fmt(discount)}</p>}
+            {couponMsg && <p className="text-sm font-semibold text-[#A3123F]" role="alert">{couponMsg}</p>}
+          </div>
+        )}
 
         <div className="card flex flex-col gap-3 p-5">
           <Step n={4} title={!user ? 'Log in to pay' : enough ? 'Confirm and pay' : 'Pay the difference'}
