@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import Icon from './Icon';
 
 type Kind = 'welcome' | 'back';
@@ -20,7 +21,15 @@ export default function WelcomePopup({ siteName, message, whatsapp }: { siteName
   const [closing, setClosing] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => { setData(readPopupCookie()); }, []);
+  const pathname = usePathname();
+  // Check on first load AND after every page change: logging in moves to the dashboard without a full reload.
+  useEffect(() => {
+    const found = readPopupCookie();
+    if (found) setData(found);
+    // A short second look in case the cookie lands just after the page switches.
+    const t = setTimeout(() => { const again = readPopupCookie(); if (again) setData(again); }, 600);
+    return () => clearTimeout(t);
+  }, [pathname]);
 
   useEffect(() => {
     if (!data) return;
