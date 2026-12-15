@@ -8,6 +8,7 @@ import BarChart from '@/components/BarChart';
 import StatusBadge from '@/components/StatusBadge';
 import Icon from '@/components/Icon';
 import GettingStarted from '@/components/guide/GettingStarted';
+import SisterSite from '@/components/SisterSite';
 
 export const metadata = { title: 'Overview' };
 
@@ -74,6 +75,8 @@ export default async function Overview({ searchParams }: { searchParams: { welco
         <StatCard label="Total orders" value={int(total)} icon="list" hint={`${int(c.completed)} completed`} />
         <StatCard label="Active orders" value={int(c.active)} icon="clock" tone="petal" hint="Pending or in progress" />
       </div>
+
+      <SisterSite compact />
 
       <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
         <section className="card p-6">

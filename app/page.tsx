@@ -6,6 +6,7 @@ import { timeAgo } from '@/lib/format';
 import Icon from '@/components/Icon';
 import Logo from '@/components/Logo';
 import SiteHeader from '@/components/home/SiteHeader';
+import SisterSite from '@/components/SisterSite';
 import HeroCard from '@/components/home/HeroCard';
 import PriceCalculator, { type PublicService } from '@/components/home/PriceCalculator';
 import PlatformShowcase from '@/components/home/PlatformShowcase';
@@ -356,6 +357,11 @@ quantity = 1000
             </div>
           </Reveal>
         </div>
+      </section>
+
+      {/* ───────── SISTER SITE ───────── */}
+      <section className="mx-auto max-w-6xl px-5 pt-24">
+        <Reveal><SisterSite /></Reveal>
       </section>
 
       {/* ───────── FAQ ───────── */}
