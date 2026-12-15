@@ -26,6 +26,15 @@ export type ProviderStatus = {
   error?: string;
 };
 
+// Some providers wrap their JSON in extra bytes (a BOM, PHP notices, HTML). Find the JSON inside.
+function parseLoose(text: string): any {
+  const t = text.replace(/^\uFEFF/, '').trim();
+  try { return JSON.parse(t); } catch { /* try harder below */ }
+  const m = t.match(/(\{[\s\S]*\}|\[[\s\S]*\])/);
+  if (m) { try { return JSON.parse(m[1]); } catch { /* not JSON */ } }
+  return undefined;
+}
+
 async function call<T>(params: Record<string, string | number>): Promise<T> {
   const s = await getSettings();
   if (!s.provider_url || !s.provider_key) throw new Error('Provider API is not configured');
@@ -33,15 +42,17 @@ async function call<T>(params: Record<string, string | number>): Promise<T> {
   for (const [k, v] of Object.entries(params)) body.set(k, String(v));
   const res = await fetch(s.provider_url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      Accept: 'application/json',
+      'User-Agent': 'Mozilla/5.0 (compatible; ElmaBoost/1.0; +https://www.elmaboost.space)',
+    },
     body,
     cache: 'no-store',
   });
   const text = await res.text();
-  let data: any;
-  try {
-    data = JSON.parse(text);
-  } catch {
+  let data: any = parseLoose(text);
+  if (data === undefined) {
     // Keep a short, readable piece of what the provider sent back so the admin can see the real reason.
     const snippet = text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160);
     throw new Error(`Provider returned an invalid response (HTTP ${res.status})${snippet ? `: ${snippet}` : ': empty reply'}`);
